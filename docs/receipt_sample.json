@@ -1,0 +1,11 @@
+{
+  "v": "indexleague-lineup-lock-receipt-v1",
+  "day": 412,
+  "user": "<wallet pubkey>",
+  "coins": [3, 17, 25, 41, 62, 88],
+  "lineup_hash": "<sha256 of day || sorted coins>",
+  "seq": 1034,
+  "received_at": "2026-12-14T09:21:07Z",
+  "user_sig": "<user's signature over day || lineup_hash>",
+  "operator_sig": "<operator signature over every field above>"
+}
