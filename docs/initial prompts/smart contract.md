@@ -1,10 +1,54 @@
 The project is called index league and overall, it lets anyone pick a daily lineup of 6 crypto assets. Each user is handed fixed nominal virtual dollar amount, the exact amount doesn't matter the ratio and distribution does. The virtual dollar is just a number and doesn't need to be stored in blockchain, it might just as equally be 100 as 1k. The thing to optimize for, from users perspective, is the final value of their asset. The price of the asset at the moment of entry/lock is recorded off chain which can be verified agains coingecko's archives, so on equal allocation basis whatever number of particular token user gets is based on price at the time, final price is calculated from final table at the time of resolution. The blockchain doesn't know or care about these price parameters, it trusts the operator submitting final resolution to be truthful, and accepts merkel root as untamperable proof of the locked in result. 
 
-so the smart contract is supposed to be the trust and settlement layer. It should do these things:
-1. Be the source of truth for the rules of the game. Preferably public paramters that are configurable by trusted roles used by server and frontend. Most important one of those is monthly prize and daily prize, which once set by trustee is immutable, so it can't keep saying one thing and then another at the final hour. If possible timekeeping, daily and monthly start and resolution windows so it doesn't accept operator resolution request too early. Trustee fee can be immutable at 10% and operator fee can be 5% which goes to operation of the server and api costs. trustee address changeable by admin and trustee. also stores pda mapping current winnner to the winner and claimed flag, expiry date 30 days. there are two types of winners: season winner (30 days cycle) and daily winner. each lasts for 30 days, keyed by season (year-month of resolution). two seasons as you can see cannot collide naturally, each day also has unique value, time of the resolution is also constant or updatable by admin. usdc is the token that is used for payouts and also deposited into the contract. have a public field to expose current daily and monthly prizes. on resolution
-2. Not in the plans for the hackathon (skip it, only here for reference): store hash chain of daily participants entry in the order of arrival. fields: user address, on chain timestamp, entry_idx, ids of the 6 coins selected (sorted). the program keeps an entry counter per day, each entry gets the next idx, then head = sha256(head || user || idx || timestamp || coin_ids), so order is whatever solana executes and can't be disputed. solana runs writes to the same account one at a time so there is no race condition for the server to manage. the backend never assigns order, it saves the entry only after the transaction confirms, reading the idx and fields from the event the program emits (emit_cpi so logs can't truncate it), keyed by tx signature so retries don't duplicate. leaderboard is sorted by (value desc, entry_idx asc). to check the backend is complete, replay entries in idx order and compare the resulting hash to chain_head on chain, any mismatch means a missed entry and it rescans. the poisoning attack (people submitting to the program directly and skipping the backend) is solved by requiring the operator's cosignature on enter, so the program rejects anything my backend didn't approve.
-3. merkle root submitted during resolution after the window opens by trusted operator along with winner with same final coin values. merkel is just kept in pda for later reference or attestation with expiring timelock before it disappears. I think winner address is enough for prize distribution. There can only be one winner to be clear and in case of tie tie breakers will be timestamp and public key. there is a permissionless distribute fn that distributes allocated prize to the winner,  and puts claimed flag to true for idempotency so on later calls the rest of the unpaid winners are paid. also making sure to distinguish between season and weekly resolution. i think season final day of the season daily resolution must submit season merkle as well with merkle root of all the daily merkle roots, along with final winner. can be separate functions or the same if possible.
-4. trustee is the one that allocates monthly (seasonal) and daily rewards upfront, a particular season's rewards are expected to be allocated by the trustee, either automated like submit what percent of what's remaining on vault to allocate, can be anything from 10 to 50. and some reasonable rules like, allocate maybe 50 percent to daily divided equally to all 30 days, even in 31 days months there are 30 days season fixed and 50% to the monthly reward. i guess those params are set by trustee separately. and they after setting those params can call permissioned allocate, and it locks in according to the rules. data based division of funds no hard boundaries i guess so need to verify there aren't ways to exploit. and if operator fails to submit proof of resolution then there is no way to give rewards to the rightful person, which means there should be a mechanism to rescue the funds during season resolution by operator. as you can imagine prizes not distributed go to next month's total allocation if not done so.
-5. smart contract receives usdc from jupiter as platform commission and that's what powers the prizes, so i guess donations sent permissionlessly to the contract act as the protocol revenue, and it should timestamp the balance when last checked taking into considered paid prizes to determing if sth new has come since last time and if so distribute the yield locking in total value to this new one and can be a function that can be permissionlessly called to distribute the reward, i dont' know maybe if there is a fn it should probably be permissioned. security is utmost but it's not a total dealbreaker, the max damage doesn't amount to catastrophic loss of user funds but prizes.
+so the program is supposed to be the trust and settlement layer. It should do these things:
+1. Be the source of truth for the rules of the game.
 
-That should be it i think for now. Wanna implement, deploy to testnet and test instantly. Running out of time.
+    There are two roles: admin and operator. admin can set: admin, operator, payout token mint, monthly prize amount, daily prize amount. Operator can update operator. 
+    
+    Fields (kept in a config PDA, prizes held in a vault token account owned by a program PDA):
+    timestamp: genesis timestamp, passed during initialization or auto computed from the Clock sysvar if not passed and immutable
+    dailyPrize: prize amount in prize token units, initially zero
+    seasonPrize: monthly prize in token unites, initially zero
+    pendingPrize: mutable field tracking unpaid prizes, subtracted upon payment, initially zero
+    daysResolved[dayId] / monthResolved[season]: bool, false by default, only set true by the matching resolve instruction. todaysPrize and monthsPrize only compute if daysResolved[currentDayId - 1] and monthResolved[currentSeason - 1] are true (day 0 and season 1 skip the check), otherwise the program rejects and the backend shows something like "table is being resolved, wait".
+    lastResolvedDay / lastResolvedSeason: counters in the config PDA, initially zero (or the first dayId minus one, depending on whether dayId starts at 0). only the matching resolve instruction increments them, and only by exactly one, so resolution is sequential and a day can't be skipped. todaysPrize and monthsPrize only compute if lastResolvedDay >= currentDayId - 1 and lastResolvedSeason >= currentSeason - 1, otherwise the program rejects and the backend shows something like "table is being resolved, wait".
+
+    Derived fields (no getters on solana so these are computed in the instructions and client side from account state):
+    genesis: start timestamp in seconds
+    todaysPrize: minimum(dailyPrize, vault balance - pending prize)
+    monthsPrize: minimum(seasonPrize, vault balance - daysRemainingInMonthIncludingToday * dailyPrize - pending prize)
+    currentDayId: floor((Clock unix_timestamp - genesis) / 1day)
+    currentDayOfMonth: currentDayId % 30 + 1
+    currentSeason: floor(currentDayId / 30) + 1
+
+    Dynamic PDAs, one per season and one per day, seeded by the id (close them after 30 days to reclaim rent or should i keep it permanent):
+    winners: {
+        monthly: {
+            [season]: WinnerData{ pubkey, amount, prizeDistributed }
+        },
+        daily: {
+            [dayId]: WinnerData{pubkey, amount, prizeDistributed}
+        }
+    }
+    merkelRoots: {
+        monthly: {
+            [season]: root
+        },
+        daily: {
+            [dayId]: root
+        }
+    }
+
+    Error codes:
+    DayNotPassed
+    AlreadyResolved
+   
+2. merkle root submitted during daily and monthly resolution by the trusted operator along with winner pubkey and respectively dayId and monthId. Enforce that it's not possible to resolve the dayId/month if that day or month hasn't passed, probably warrants separate calls. merkel is just kept in pda for later reference or attestation with expiring timelock. I think winner pubkey is enough for prize distribution since the token account is derived from it. also stores pda per season and per day for the winner and root. There can only be only one winner per season (monthly) and per day, which the PDA seeds enforce since init fails if it already exists. the winner is paid in the same instruction that stores merkle root of resolution if it succeeds (winner's USDC ATA is created by  in the resolve instruction if it doesn't exist) or otherwise there should be a pay pending instruction that can be permissionlessly called. claimed flag is there for idempotency to prevent multiple payouts. two separate instructions one for monthly resolution another for daily.
+
+resolution can only be called for a dayId or season that has fully passed (checked against the Clock sysvar), and it flips daysResolved[dayId] or monthResolved[season] to true on success, so resolving the same id twice fails.
+
+if nobody played or no one qualifies for that day or season, the operator still has to resolve it with a null winner (default pubkey, no merkle root needed or zero root), no payout happens, the daily prize just stays in the vault and rolls over, and the resolved flag is still set so the system doesn't get stuck.
+
+3. Implied (not important for implementation): balance on the usdc token is topped of by discretionarily by the admin. the funds can initially come from admin's own pockets initially but as the users grow they find more monetization opportunities like jupiter dex referral, ad and sponsorship. 
+
+That should be it i think for now.
