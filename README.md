@@ -19,20 +19,50 @@ Daily and season prizes are fixed for that period. Claims last 30 days. The prog
 
 ## Prerequisites
 
-Install Solana CLI, Anchor CLI, Rust, and Node.js. The supported baseline is:
+Use Linux for development. On Windows, run all commands in WSL2 with Ubuntu.
+Native Windows PowerShell is not supported by this setup.
 
-- Rust stable
+The supported baseline is:
+
+- Ubuntu 22.04 or later
+- Rust 1.79.0
 - Solana CLI 1.18+
 - Anchor CLI 0.30.1
 - Node.js 20+
 
-Example installation:
+In Ubuntu or WSL2, install Rust:
 
 ```bash
-cargo install --git https://github.com/coral-xyz/anchor --tag v0.30.1 anchor-cli --locked
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+source "$HOME/.cargo/env"
+rustup default 1.79.0
+```
+
+Install the Solana CLI:
+
+```bash
+sh -c "$(curl -sSfL https://release.anza.xyz/stable/install)"
+export PATH="$HOME/.local/share/solana/install/active_release/bin:$PATH"
+echo 'export PATH="$HOME/.local/share/solana/install/active_release/bin:$PATH"' >> ~/.bashrc
+source ~/.bashrc
+solana --version
+```
+
+Install Anchor CLI:
+
+```bash
+cargo install --git https://github.com/coral-xyz/anchor \
+  --tag v0.30.1 anchor-cli --locked
+anchor --version
+```
+
+Create a development wallet and configure devnet:
+
+```bash
 solana config set --url devnet
 solana-keygen new
 solana airdrop 2
+solana address
 ```
 
 ## Build
