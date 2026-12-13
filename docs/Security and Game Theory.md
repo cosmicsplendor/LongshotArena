@@ -10,10 +10,11 @@
 
 Economic attacks are negative sum game for the attacker.
 
-* **Sybil Resistance:** Brute-forcing the winning lineup is not economically feasible. That's because the minimum number of possible picks is 2.5 billion assuming we have minimum 5 slots for coins to be picked and 200 choices. Now to extract a daily win, hackers have to spin up 2.5B wallets and pay 1M in gas fees alone. If they try to brute force an entire 30 days season they get $2.5B^{30}$ = $10^{281}$ possible combinations -- ***many orders of magnitude harder than cracking the keys of all the bitcoin wallets that will ever exist***.
+* **Sybil Resistance:** Brute-forcing the winning lineup is not economically feasible. That's because the minimum number of possible picks is 2.5 billion assuming we have 6 slots for coins to be picked and 200 choices. Now to extract a daily win, hackers have to spin up 2.5B wallets and pay 1M in gas fees alone. If they try to brute force an entire 30 days season they get $82B^{30}$ = $82^{327}$ possible combinations -- ***many orders of magnitude harder than cracking the keys of all the bitcoin wallets that will ever exist***.
 
 * **Market manipulation Attack:** A token is only selectable if it clears a **liquidity threshold that scales with prize**. For example today's daily prize is say $1000. Liquidity threshold is calculated as 100 times prize, which is $100k. By not allowing illiquid and easily manipulable coins we prevent this type of attack. Another protective mechanism is only allowing minimum five picks and equal allocation of seed dollars into each, meaning no custom allocation percentages, no same wrapped versions of the same coins, no stableconis. So even if the attackers somehow manipulates one token to win the prize, the impact on outcome will be 5x reduced. 
 
+* **Mass Copy Attack:** An attacker can basically see all the player lineups and create a new account to lock each of these copied lineups. This guarantees that they score the highest point and tie at the top place. Our protection against that is that the person who claimed that lineup the first time is the one that wins.
 
 ## Trust Assumptions
 
@@ -23,3 +24,4 @@ Economic attacks are negative sum game for the attacker.
 * Smart contract PDAs are cleared after an generous attestation period. Please note that it's not a challenge window. If somebody proves that the merkel root wasn't constructed fairly by the backend operator, the cost is broken trust instead of a clawback.
 * Most important pieces of data in terms of trust and fairness are stored on chain, while trivial or infeasible data are stored in web2 servers. Real-time leaderboard for example is not possible to put on chain.
 * If multiple users finish tied at first position, the payment is splitted equally.
+* On resolution
