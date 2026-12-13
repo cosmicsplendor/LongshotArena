@@ -1,3 +1,7 @@
+[toolchain]
+anchor_version = "0.30.1"
+solana_version = "1.18.17"
+
 [programs.localnet]
 index_league = "INDEXLEAGUE111111111111111111111111111111111"
 
