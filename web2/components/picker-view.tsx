@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/button';
 import { CountdownTimer } from '@/components/countdown-timer';
 import { SearchModal } from '@/components/search-modal';
@@ -9,9 +9,13 @@ import type { CoinSummary, LockedLineup, GameState, ConfigState } from '@/lib/ty
 interface Props {
   token: string;
   wallet: string;
+  onSeasonDay?: (label: string) => void;
 }
 
 type Status = { kind: 'info' | 'ok' | 'error'; text: string };
+type SaveState = 'idle' | 'saving' | 'saved' | 'error';
+
+const SLOT_COUNT = 6;
 
 async function authed(path: string, token: string, init?: RequestInit) {
   const res = await fetch(path, {
@@ -27,19 +31,45 @@ async function authed(path: string, token: string, init?: RequestInit) {
   return data;
 }
 
-export function PickerView({ token, wallet }: Props) {
+function coinSymbol(slug: string, coin?: CoinSummary): string {
+  return coin?.symbol ? coin.symbol.toUpperCase() : slug.split('-')[0].toUpperCase();
+}
+
+function CoinCircle({ coin, symbol }: { coin?: CoinSummary; symbol: string }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { setFailed(false); }, [coin?.image]);
+
+  if (coin?.image && !failed) {
+    return (
+      <img
+        src={coin.image}
+        alt=""
+        width={52}
+        height={52}
+        className="slot-logo"
+        onError={() => setFailed(true)}
+      />
+    );
+  }
+  return <span className="slot-logo slot-logo-fallback" aria-hidden="true">{symbol.slice(0, 3)}</span>;
+}
+
+export function PickerView({ token, wallet, onSeasonDay }: Props) {
   const [gameState, setGameState] = useState<GameState | null>(null);
   const [config, setConfig] = useState<ConfigState | null>(null);
   const [balance, setBalance] = useState<{ formatted: string; symbol: string } | null>(null);
   const [picks, setPicks] = useState<string[]>([]);
   const [locked, setLocked] = useState<LockedLineup | null>(null);
-  const [dayId, setDayId] = useState<string | null>(null);
   const [coinCache, setCoinCache] = useState<Record<string, CoinSummary>>({});
   const [showSearch, setShowSearch] = useState(false);
+  const [confirmingLock, setConfirmingLock] = useState(false);
   const [status, setStatus] = useState<Status | null>(null);
-  const [saving, setSaving] = useState(false);
+  const [saveState, setSaveState] = useState<SaveState>('idle');
   const [locking, setLocking] = useState(false);
   const [loading, setLoading] = useState(true);
+
+  const lastSavedRef = useRef('[]');
+  const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
 
   // Load everything in parallel on mount.
   useEffect(() => {
@@ -49,15 +79,27 @@ export function PickerView({ token, wallet }: Props) {
           fetch('/api/game/state').then((r) => r.json()) as Promise<GameState>,
           fetch('/api/game/config').then((r) => r.json()) as Promise<ConfigState>,
           fetch(`/api/balance?address=${encodeURIComponent(wallet)}`).then((r) => r.json()),
-          authed('/api/lineups/pick', token),
+          authed('/api/lineups/pick', token) as Promise<{
+            dayId: string;
+            picked?: string[];
+            locked?: LockedLineup | null;
+            coins?: CoinSummary[];
+          }>,
         ]);
         setGameState(gs);
         setConfig(cfg);
         setBalance(bal);
-        setDayId(lineup.dayId);
-        setPicks(lineup.picked ?? []);
+        if (gs?.currentSeason && gs?.currentDayOfMonth) {
+          onSeasonDay?.(`S${gs.currentSeason} · Day ${gs.currentDayOfMonth}`);
+        }
+        const initialPicks = lineup.picked ?? [];
+        lastSavedRef.current = JSON.stringify(initialPicks);
+        setPicks(initialPicks);
+        if (lineup.coins?.length) {
+          setCoinCache(Object.fromEntries(lineup.coins.map((coin) => [coin.id, coin])));
+        }
         if (lineup.locked) {
-          setLocked(lineup.locked as LockedLineup);
+          setLocked(lineup.locked);
         }
       } catch (err) {
         setStatus({ kind: 'error', text: err instanceof Error ? err.message : 'Failed to load.' });
@@ -65,11 +107,48 @@ export function PickerView({ token, wallet }: Props) {
         setLoading(false);
       }
     })();
-  }, [token, wallet]);
+  }, [token, wallet, onSeasonDay]);
+
+  const persistPicks = useCallback((next: string[]) => {
+    const snapshot = JSON.stringify(next);
+    const body = JSON.stringify({ picks: next });
+    setSaveState('saving');
+    const request = saveQueueRef.current.then(async () => {
+      try {
+        await authed('/api/lineups/pick', token, { method: 'POST', body });
+        lastSavedRef.current = snapshot;
+        setSaveState('saved');
+        setStatus((s) => (s?.kind === 'error' ? null : s));
+      } catch (err) {
+        setSaveState('error');
+        setStatus({ kind: 'error', text: err instanceof Error ? err.message : 'Save failed.' });
+      }
+    });
+    saveQueueRef.current = request;
+    return request;
+  }, [token]);
+
+  // Autosave the draft shortly after picks change.
+  useEffect(() => {
+    if (loading || locked || locking) return;
+    if (JSON.stringify(picks) === lastSavedRef.current) return;
+    const timer = setTimeout(() => { void persistPicks(picks); }, 500);
+    return () => clearTimeout(timer);
+  }, [picks, loading, locked, locking, persistPicks]);
+
+  // Close the lock confirmation with Escape.
+  useEffect(() => {
+    if (!confirmingLock) return;
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !locking) setConfirmingLock(false);
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [confirmingLock, locking]);
 
   const addPick = useCallback((coin: CoinSummary) => {
     if (picks.includes(coin.id)) return;
-    if (picks.length >= 6) { setStatus({ kind: 'error', text: 'You already have 6 picks. Remove one first.' }); return; }
+    if (picks.length >= SLOT_COUNT) { setStatus({ kind: 'error', text: 'You already have 6 picks. Remove one first.' }); return; }
     setCoinCache((c) => ({ ...c, [coin.id]: coin }));
     setPicks((p) => [...p, coin.id]);
   }, [picks]);
@@ -78,28 +157,30 @@ export function PickerView({ token, wallet }: Props) {
     setPicks((p) => p.filter((s) => s !== id));
   }, []);
 
-  async function savePicks() {
-    setSaving(true); setStatus(null);
-    try {
-      await authed('/api/lineups/pick', token, { method: 'POST', body: JSON.stringify({ picks }) });
-      setStatus({ kind: 'ok', text: 'Picks saved.' });
-    } catch (err) {
-      setStatus({ kind: 'error', text: err instanceof Error ? err.message : 'Save failed.' });
-    } finally { setSaving(false); }
-  }
-
   async function lockPicks() {
-    if (picks.length !== 6) { setStatus({ kind: 'error', text: 'You need exactly 6 picks to lock.' }); return; }
-    setLocking(true); setStatus({ kind: 'info', text: 'Fetching prices and locking…' });
+    if (picks.length !== SLOT_COUNT) {
+      setStatus({ kind: 'error', text: 'You need exactly 6 picks to lock.' });
+      setConfirmingLock(false);
+      return;
+    }
+    setLocking(true);
+    setStatus({ kind: 'info', text: 'Locking your lineup…' });
     try {
-      // Save first to ensure Redis is up to date, then lock.
+      await saveQueueRef.current;
+      const snapshot = JSON.stringify(picks);
       await authed('/api/lineups/pick', token, { method: 'POST', body: JSON.stringify({ picks }) });
+      lastSavedRef.current = snapshot;
+      setSaveState('saved');
       const lockData = await authed('/api/lineups/lock', token, { method: 'POST' });
       setLocked(lockData as LockedLineup);
-      setStatus({ kind: 'ok', text: 'Lineup locked! Good luck.' });
+      setConfirmingLock(false);
+      setStatus({ kind: 'ok', text: 'Lineup locked. Good luck.' });
     } catch (err) {
+      setConfirmingLock(false);
       setStatus({ kind: 'error', text: err instanceof Error ? err.message : 'Lock failed.' });
-    } finally { setLocking(false); }
+    } finally {
+      setLocking(false);
+    }
   }
 
   if (loading) return <div className="loading"><span className="spinner" aria-hidden="true" /></div>;
@@ -116,7 +197,6 @@ export function PickerView({ token, wallet }: Props) {
           gameState={gameState}
           balance={balance}
           secondsToResolution={secondsToResolution}
-          dayId={dayId}
         />
         {status && <p className={`status ${status.kind === 'error' ? 'status-error' : 'status-ok'}`} role="status">{status.text}</p>}
         <PortfolioView lockedAt={locked.lockedAt} lineups={locked.lineups} />
@@ -133,12 +213,11 @@ export function PickerView({ token, wallet }: Props) {
         gameState={gameState}
         balance={balance}
         secondsToResolution={secondsToResolution}
-        dayId={dayId}
       />
 
       {status && <p className={`status ${status.kind === 'error' ? 'status-error' : status.kind === 'ok' ? 'status-ok' : ''}`} role="status">{status.text}</p>}
 
-      {/* Search trigger */}
+      Search trigger
       <div className="picker-search-row">
         <button className="btn btn-secondary picker-search-btn" onClick={() => setShowSearch(true)}>
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -147,40 +226,59 @@ export function PickerView({ token, wallet }: Props) {
           </svg>
           Search tokens
         </button>
-        <span className="hint">{picks.length}/6 picked</span>
+        <span className="hint">{picks.length}/{SLOT_COUNT} picked</span>
       </div>
 
-      {/* Current picks */}
-      {picks.length > 0 && (
-        <div className="picks-list">
-          {picks.map((slug, i) => {
-            const coin = coinCache[slug];
+      {/* Lineup grid — slots fill in order, empties stay visible */}
+      <div className="lineup-grid" aria-label="Your lineup">
+        {Array.from({ length: SLOT_COUNT }, (_, i) => {
+          const slug = picks[i];
+          if (!slug) {
             return (
-              <div key={slug} className="pick-item">
-                <span className="pick-rank">#{i + 1}</span>
-                {coin?.image && <img src={coin.image} alt="" width={22} height={22} className="coin-img-sm" />}
-                <span className="pick-slug">{coin ? `${coin.symbol.toUpperCase()} · ${coin.name}` : slug}</span>
-                {coin && <span className="pick-price">${coin.current_price.toLocaleString()}</span>}
-                <button className="btn btn-ghost pick-remove" onClick={() => removePick(slug)} aria-label={`Remove ${slug}`}>✕</button>
-              </div>
+              <button
+                key={`empty-${i}`}
+                type="button"
+                className="lineup-slot lineup-slot-empty"
+                onClick={() => setShowSearch(true)}
+                aria-label={`Add pick ${i + 1}`}
+              >
+                <span className="slot-circle-empty" aria-hidden="true">+</span>
+                <span className="slot-symbol-empty">Empty</span>
+              </button>
             );
-          })}
-        </div>
-      )}
+          }
+          const coin = coinCache[slug];
+          const symbol = coinSymbol(slug, coin);
+          return (
+            <div key={slug} className="lineup-slot lineup-slot-filled">
+              <div className="slot-circle-wrap">
+                <CoinCircle coin={coin} symbol={symbol} />
+                <button
+                  type="button"
+                  className="slot-remove"
+                  onClick={() => removePick(slug)}
+                  aria-label={`Remove ${symbol}`}
+                >
+                  <span aria-hidden="true">×</span>
+                </button>
+              </div>
+              <span className="slot-symbol">{symbol}</span>
+              {coin?.name && <span className="slot-name">{coin.name}</span>}
+            </div>
+          );
+        })}
+      </div>
 
-      {picks.length === 0 && (
-        <p className="hint" style={{ textAlign: 'center', padding: '16px 0' }}>
-          Click &ldquo;Search tokens&rdquo; to find and add picks.
-        </p>
-      )}
+      <div className="lineup-foot">
+        <p className="lineup-rules">Equal split, $100 virtual, highest return at resolution wins.</p>
+        {saveState === 'saving' && <span className="save-state" role="status">Saving draft…</span>}
+        {saveState === 'saved' && <span className="save-state" role="status">Draft saved</span>}
+      </div>
 
-      {/* Action buttons */}
+      {/* Action button */}
       <div className="picker-actions">
-        <Button variant="secondary" loading={saving} loadingText="Saving…" onClick={() => void savePicks()} disabled={picks.length === 0}>
-          Save picks
-        </Button>
-        <Button loading={locking} loadingText="Locking…" onClick={() => void lockPicks()} disabled={picks.length !== 6}>
-          Lock lineup ({picks.length}/6)
+        <Button onClick={() => setConfirmingLock(true)} disabled={picks.length !== SLOT_COUNT}>
+          Lock lineup ({picks.length}/{SLOT_COUNT})
         </Button>
       </div>
 
@@ -191,12 +289,51 @@ export function PickerView({ token, wallet }: Props) {
           disabledIds={picks}
         />
       )}
+
+      {confirmingLock && (
+        <div
+          className="modal-backdrop"
+          onClick={() => { if (!locking) setConfirmingLock(false); }}
+          role="dialog"
+          aria-modal
+          aria-label="Confirm lock lineup"
+        >
+          <div className="modal-panel confirm-panel" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3>Lock your lineup?</h3>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => setConfirmingLock(false)}
+                disabled={locking}
+                aria-label="Cancel"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="confirm-body">
+              <p className="muted" style={{ margin: 0, fontSize: 14 }}>
+                Locking is final. You can&apos;t change picks afterward, and your starting prices are taken at this moment.
+              </p>
+              <div className="confirm-picks">
+                {picks.map((slug) => (
+                  <span key={slug} className="pill">{coinSymbol(slug, coinCache[slug])}</span>
+                ))}
+              </div>
+              <div className="confirm-actions">
+                <Button variant="secondary" onClick={() => setConfirmingLock(false)} disabled={locking}>Cancel</Button>
+                <Button loading={locking} loadingText="Locking…" onClick={() => void lockPicks()}>Lock lineup</Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Shared dashboard header — prize info + countdown + balance
+// Shared dashboard header — prize hierarchy + countdown
 // ---------------------------------------------------------------------------
 function DashboardHeader({ gameState, balance, secondsToResolution, dayId }: {
   gameState: GameState | null;
@@ -217,17 +354,7 @@ function DashboardHeader({ gameState, balance, secondsToResolution, dayId }: {
               <span className="stat-label">Month's prize</span>
               <span className="stat-value">${gameState.monthsPrizeAmount.toFixed(2)} <small>USDC</small></span>
             </div>
-            <div className="stat-block">
-              <span className="stat-label">Season</span>
-              <span className="stat-value">S{gameState.currentSeason} · Day {gameState.currentDayOfMonth}</span>
-            </div>
           </>
-        )}
-        {balance && (
-          <div className="stat-block">
-            <span className="stat-label">Your balance</span>
-            <span className="stat-value">${balance.formatted} <small>{balance.symbol}</small></span>
-          </div>
         )}
       </div>
       <div className="dash-countdown">

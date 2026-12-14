@@ -8,15 +8,6 @@ interface Props {
   disabledIds: string[];
 }
 
-function PriceChange({ pct }: { pct: number }) {
-  const sign = pct >= 0 ? '+' : '';
-  return (
-    <span className={`pct ${pct >= 0 ? 'pct-up' : 'pct-down'}`}>
-      {sign}{pct.toFixed(2)}%
-    </span>
-  );
-}
-
 function CoinRow({ coin, disabled, expanded, onExpand, onPick }: {
   coin: CoinSummary;
   disabled: boolean;
@@ -32,8 +23,6 @@ function CoinRow({ coin, disabled, expanded, onExpand, onPick }: {
           <strong>{coin.symbol.toUpperCase()}</strong>
           <span className="coin-full">{coin.name}</span>
         </span>
-        <span className="coin-price">${coin.current_price.toLocaleString()}</span>
-        <PriceChange pct={coin.price_change_percentage_24h ?? 0} />
       </button>
       {expanded && (
         <div className="coin-detail">

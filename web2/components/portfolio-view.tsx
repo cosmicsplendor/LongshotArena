@@ -70,6 +70,7 @@ export function PortfolioView({ lockedAt, lineups }: Props) {
   const portfolio = calcPortfolio(lineups, prices);
   const totalValue = portfolio.reduce((sum, e) => sum + e.currentValue, 0);
   const totalChangePct = ((totalValue - VIRTUAL_TOTAL) / VIRTUAL_TOTAL) * 100;
+  const enteredAt = new Date(lockedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
   // Sort by value descending for bars view.
   const sorted = [...portfolio].sort((a, b) => b.currentValue - a.currentValue);
@@ -86,6 +87,9 @@ export function PortfolioView({ lockedAt, lineups }: Props) {
             <span className={`pct pct-lg ${totalChangePct >= 0 ? 'pct-up' : 'pct-down'}`}>
               {totalChangePct >= 0 ? '+' : ''}{totalChangePct.toFixed(2)}%
             </span>
+          </div>
+          <div className="portfolio-entered" title={new Date(lockedAt).toLocaleString()}>
+            Entered at <strong>{enteredAt}</strong> · Earliest entry wins ties
           </div>
         </div>
         <div className="tab-bar">

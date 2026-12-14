@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLogin, usePrivy } from '@privy-io/react-auth';
 import { useSolanaWallets, useCreateWallet } from '@privy-io/react-auth/solana';
 import { Button } from '@/components/button';
@@ -13,7 +13,75 @@ async function api(path: string, token: string, init?: RequestInit) {
 }
 
 type Status = { kind: 'info' | 'ok' | 'error'; text: string };
-type Balance = { symbol: string; formatted: string };
+
+/** Deterministic gradient avatar from a string seed (user ID or username). */
+function GradientAvatar({ seed, size = 36, letter }: { seed: string; size?: number; letter?: string }) {
+  // Hash the seed into two hue values.
+  let h = 0;
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+  const hue1 = h % 360;
+  const hue2 = (hue1 + 47) % 360;
+  const id = `av-${h.toString(36)}-${seed.length}`;
+  const display = letter ?? seed.replace(/[^a-z0-9]/gi, '').charAt(0).toUpperCase();
+  return (
+    <svg width={size} height={size} viewBox="0 0 36 36" aria-hidden="true" style={{ borderRadius: '50%', flexShrink: 0, display: 'block' }}>
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor={`hsl(${hue1},70%,55%)`} />
+          <stop offset="100%" stopColor={`hsl(${hue2},65%,42%)`} />
+        </linearGradient>
+      </defs>
+      <rect width="36" height="36" rx="18" fill={`url(#${id})`} />
+      <text x="18" y="23" textAnchor="middle" fontSize="15" fontWeight="700" fill="#fff" fontFamily="system-ui,sans-serif">{display}</text>
+    </svg>
+  );
+}
+
+function AvatarMenu({ username, photoUrl, userId, onLogout }: {
+  username: string;
+  photoUrl?: string;
+  userId: string;
+  onLogout: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [photoFailed, setPhotoFailed] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setPhotoFailed(false);
+  }, [photoUrl]);
+
+  useEffect(() => {
+    if (!open) return;
+    const handler = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [open]);
+
+  const showPhoto = Boolean(photoUrl) && !photoFailed;
+
+  return (
+    <div className="avatar-menu" ref={ref}>
+      <button type="button" className="avatar-btn" onClick={() => setOpen((o) => !o)} aria-label="Account menu" aria-haspopup="menu" aria-expanded={open}>
+        {showPhoto
+          ? <img src={photoUrl} alt="" width={36} height={36} style={{ borderRadius: '50%', display: 'block' }} onError={() => setPhotoFailed(true)} />
+          : <GradientAvatar seed={userId} size={36} letter={username.charAt(0).toUpperCase()} />
+        }
+      </button>
+      {open && (
+        <div className="avatar-dropdown" role="menu">
+          <div className="avatar-dropdown-info">
+            <span className="avatar-dropdown-name">@{username}</span>
+          </div>
+          <div className="avatar-dropdown-divider" />
+          <button type="button" className="avatar-dropdown-item" role="menuitem" onClick={() => { setOpen(false); onLogout(); }}>
+            Sign out
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function Home() {
   const { ready, authenticated, user, getAccessToken, logout } = usePrivy();
@@ -22,23 +90,18 @@ export default function Home() {
   const { createWallet } = useCreateWallet();
   const [username, setUsername] = useState<string | null>(null);
   const [wallet, setWallet] = useState<string | null>(null);
-  const [balance, setBalance] = useState<Balance | null>(null);
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [profileLoading, setProfileLoading] = useState(false);
   const [name, setName] = useState('');
   const [status, setStatus] = useState<Status | null>(null);
   const [claiming, setClaiming] = useState(false);
   const [signingIn, setSigningIn] = useState<'google' | 'twitter' | null>(null);
+  const [seasonDay, setSeasonDay] = useState<string | null>(null);
 
-  const loadBalance = useCallback(async (address: string) => {
-    try {
-      const response = await fetch(`/api/balance?address=${encodeURIComponent(address)}`);
-      setBalance(response.ok ? await response.json() : null);
-    } catch { setBalance(null); }
-  }, []);
+  const handleSeasonDay = useCallback((label: string) => setSeasonDay(label), []);
 
   useEffect(() => {
-    if (!authenticated) { setUsername(null); setWallet(null); setBalance(null); setStatus(null); setProfileLoading(false); return; }
+    if (!authenticated) { setUsername(null); setWallet(null); setStatus(null); setSeasonDay(null); setProfileLoading(false); return; }
     let cancelled = false;
     setProfileLoading(true);
     void (async () => {
@@ -46,10 +109,9 @@ export default function Home() {
         const token = (await getAccessToken())!;
         const me = await api('/api/me', token);
         if (cancelled) return;
-        setUsername(me.username);
+        setUsername(me.username ?? null);
         setWallet(me.wallet ?? null);
         setAccessToken(token);
-        if (me.wallet) void loadBalance(me.wallet);
       } catch (error) {
         if (cancelled) return;
         if (error instanceof Error && !error.message.includes('Username not claimed')) setStatus({ kind: 'error', text: error.message });
@@ -58,7 +120,7 @@ export default function Home() {
       }
     })();
     return () => { cancelled = true; };
-  }, [authenticated, getAccessToken, loadBalance]);
+  }, [authenticated, getAccessToken]);
 
   async function signIn(method: 'google' | 'twitter') {
     setSigningIn(method); setStatus(null);
@@ -74,115 +136,105 @@ export default function Home() {
       const token = (await getAccessToken())!;
       try { await api('/api/username', token, { method: 'POST', body: JSON.stringify({ username: name.toLowerCase() }) }); }
       catch (error) { if (!(error instanceof Error && error.message === 'Username is immutable.')) throw error; }
-      const embedded = wallets.find((candidate) => candidate.walletClientType === 'privy');
+      const embedded = wallets.find((w) => w.walletClientType === 'privy');
       const address = embedded?.address ?? (await createWallet()).wallet.address;
       await api('/api/wallet', token, { method: 'POST', body: JSON.stringify({ address }) });
       const me = await api('/api/me', token);
       setUsername(me.username);
       setWallet(me.wallet ?? address);
-      void loadBalance(me.wallet ?? address);
+      setAccessToken(token);
       setStatus({ kind: 'ok', text: 'Username claimed and wallet created.' });
-    } catch (error) { setStatus({ kind: 'error', text: error instanceof Error ? error.message : 'Could not claim username.' }); }
-    finally { setClaiming(false); }
+    } catch (error) {
+      setStatus({ kind: 'error', text: error instanceof Error ? error.message : 'Could not claim username.' });
+    } finally { setClaiming(false); }
   }
 
   if (!ready) return <div className="loading" role="status" aria-label="Loading"><span className="spinner" aria-hidden="true" /></div>;
+  if (authenticated && profileLoading) return <div className="loading" role="status" aria-label="Loading"><span className="spinner" aria-hidden="true" /></div>;
 
   if (!authenticated) {
     return (
-      <>
-        <section className="hero">
-          <div className="hero-copy">
-            <p className="eyebrow">Daily crypto lineups · Solana</p>
-            <h1>Six picks. <span className="glow">One shot.</span> Real prizes.</h1>
-            <p className="lede">Build a lineup of six crypto assets every day. Highest portfolio value at resolution takes the pot. Verifiable on-chain and settled in USDC. Free to play.</p>
-            <div className="cta-row">
-              <Button onClick={() => void signIn('google')} loading={signingIn === 'google'} loadingText="Opening Google…">Continue with Google</Button>
-              <Button variant="secondary" onClick={() => void signIn('twitter')} loading={signingIn === 'twitter'} loadingText="Opening X…">Continue with X</Button>
-            </div>
-            {status && <p className={`status ${status.kind === 'error' ? 'status-error' : ''}`} role="status" style={{ marginTop: 20 }}>{status.text}</p>}
-            <div className="stats">
-              <div className="stat"><div className="stat-value">Free</div><div className="stat-label">Forever</div></div>
-              <div className="stat"><div className="stat-value">6</div><div className="stat-label">Picks per day</div></div>
-              <div className="stat"><div className="stat-value">USDC</div><div className="stat-label">Prize pool</div></div>
-            </div>
+      <section className="hero">
+        <div className="hero-copy">
+          <p className="eyebrow">Daily crypto lineups · Solana</p>
+          <h1>Six picks. <span className="glow">One shot.</span> Real prizes.</h1>
+          <p className="lede">Build a lineup of six crypto assets every day. Highest portfolio return at resolution takes the USDC pot. Free forever.</p>
+          <div className="cta-row">
+            <Button onClick={() => void signIn('google')} loading={signingIn === 'google'} loadingText="Opening Google…">Continue with Google</Button>
+            <Button variant="secondary" onClick={() => void signIn('twitter')} loading={signingIn === 'twitter'} loadingText="Opening X…">Continue with X</Button>
           </div>
-          <div className="hero-art" aria-hidden="true">
-            <svg className="longshot" viewBox="0 0 400 400">
-              <defs>
-                <linearGradient id="lsTrail" x1="0" y1="1" x2="1" y2="0">
-                  <stop offset="0%" className="ls-stop-1" />
-                  <stop offset="60%" className="ls-stop-2" />
-                  <stop offset="100%" className="ls-stop-3" />
-                </linearGradient>
-              </defs>
-              <line className="ls-baseline" x1="44" y1="352" x2="360" y2="352" />
-              <path className="ls-guide" d="M 44 340 C 130 20 275 15 358 92" />
-              <path className="ls-arc" pathLength={1} stroke="url(#lsTrail)" d="M 44 340 C 130 20 275 15 358 92" />
-              <circle className="ls-base" cx="44" cy="340" r="4" />
-              <g transform="translate(358 92)">
-                <circle className="ls-pulse" r="30" />
-                <circle className="ls-ring ls-ring-1" r="30" />
-                <circle className="ls-ring ls-ring-2" r="19" />
-                <circle className="ls-ring ls-ring-3" r="9" />
-                <circle className="ls-bull" r="3.5" />
-              </g>
-              <circle className="ls-dot" r="5">
-                <animateMotion dur="3.4s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.82;1" path="M 44 340 C 130 20 275 15 358 92" />
-                <animate attributeName="opacity" dur="3.4s" repeatCount="indefinite" calcMode="linear" values="0;1;1;0" keyTimes="0;0.1;0.82;1" />
-              </circle>
-            </svg>
+          {status && <p className="status status-error" role="status" style={{ marginTop: 20 }}>{status.text}</p>}
+          <div className="stats">
+            <div className="stat"><div className="stat-value">Free</div><div className="stat-label">Forever</div></div>
+            <div className="stat"><div className="stat-value">6</div><div className="stat-label">Picks per day</div></div>
+            <div className="stat"><div className="stat-value">USDC</div><div className="stat-label">Prize pool</div></div>
           </div>
-        </section>
-      </>
+        </div>
+        <div className="hero-art" aria-hidden="true">
+          <svg className="longshot" viewBox="0 0 400 400">
+            <defs>
+              <linearGradient id="lsTrail" x1="0" y1="1" x2="1" y2="0">
+                <stop offset="0%" className="ls-stop-1" />
+                <stop offset="60%" className="ls-stop-2" />
+                <stop offset="100%" className="ls-stop-3" />
+              </linearGradient>
+            </defs>
+            <line className="ls-baseline" x1="44" y1="352" x2="360" y2="352" />
+            <path className="ls-guide" d="M 44 340 C 130 20 275 15 358 92" />
+            <path className="ls-arc" pathLength={1} stroke="url(#lsTrail)" d="M 44 340 C 130 20 275 15 358 92" />
+            <circle className="ls-base" cx="44" cy="340" r="4" />
+            <g transform="translate(358 92)">
+              <circle className="ls-pulse" r="30" />
+              <circle className="ls-ring ls-ring-1" r="30" />
+              <circle className="ls-ring ls-ring-2" r="19" />
+              <circle className="ls-ring ls-ring-3" r="9" />
+              <circle className="ls-bull" r="3.5" />
+            </g>
+            <circle className="ls-dot" r="5">
+              <animateMotion dur="3.4s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.82;1" path="M 44 340 C 130 20 275 15 358 92" />
+              <animate attributeName="opacity" dur="3.4s" repeatCount="indefinite" calcMode="linear" values="0;1;1;0" keyTimes="0;0.1;0.82;1" />
+            </circle>
+          </svg>
+        </div>
+      </section>
     );
   }
 
-  // Fully onboarded — show the main dashboard.
+  // Fully onboarded.
   if (username && wallet && accessToken) {
+    const photoUrl = user?.twitter?.profilePictureUrl ?? undefined;
+    const userId = user?.id ?? username;
     return (
       <div className="stack" style={{ gap: 24 }}>
         <div className="row-between">
-          <div>
-            <p className="eyebrow">Longshot Arena</p>
-            <h2>@{username}</h2>
-          </div>
-          <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-            <span className="pill"><span className="dot" aria-hidden="true" />Signed in</span>
-            <Button variant="ghost" onClick={() => void logout()}>Sign out</Button>
-          </div>
+          <h2 style={{ margin: 0, fontSize: 'clamp(18px,2.5vw,24px)', textTransform: "uppercase", color: "#0FD283" }}>{seasonDay ?? 'Longshot Arena'}</h2>
+          <AvatarMenu username={username} photoUrl={photoUrl} userId={userId} onLogout={() => void logout()} />
         </div>
-        <PickerView token={accessToken} wallet={wallet} />
+        <PickerView token={accessToken} wallet={wallet} onSeasonDay={handleSeasonDay} />
       </div>
     );
   }
 
   // Onboarding card.
-  // Onboarding card.
   return (
     <section className="card panel-narrow stack">
-      <div className="row-between">
-        <div>
-          <p className="eyebrow">Step 1 · Onboarding</p>
-          <h2>{username ? `Welcome, @${username}` : 'Claim your name'}</h2>
-        </div>
-        <span className="pill"><span className="dot" aria-hidden="true" />Signed in</span>
+      <div>
+        <p className="eyebrow">Get started</p>
+        <h2>Claim your name</h2>
+        <p className="muted" style={{ marginTop: 6, fontSize: 14 }}>Signed in as <strong>{user?.email?.address ?? user?.twitter?.username ?? user?.id}</strong></p>
       </div>
-      <p className="muted">Signed in as <strong>{user?.email?.address ?? user?.twitter?.username ?? user?.id}</strong></p>
-
       {!username ? (
-        <form className="stack" onSubmit={claim}>
+        <form className="stack" onSubmit={(e) => void claim(e)}>
           <div className="field">
             <label htmlFor="username">Choose a username</label>
             <input id="username" className="input" required minLength={3} maxLength={20} pattern="[a-zA-Z0-9_]{3,20}" disabled={claiming} value={name} onChange={(e) => setName(e.target.value)} placeholder="your_name" autoComplete="off" />
-            <span className="hint">3–20 characters: letters, numbers, underscores. A Solana wallet is created automatically when you continue.</span>
+            <span className="hint">3–20 characters: letters, numbers, underscores. A Solana wallet is created automatically.</span>
           </div>
           <Button type="submit" loading={claiming} loadingText="Creating wallet…" full>Claim username</Button>
         </form>
       ) : (
-        <p className="muted hint">Setting up your wallet, one moment…</p>
+        <p className="muted hint">Setting up your wallet…</p>
       )}
-
       {status && <p className={`status ${status.kind === 'error' ? 'status-error' : status.kind === 'ok' ? 'status-ok' : ''}`} role="status">{status.text}</p>}
       <div className="divider" />
       <Button variant="ghost" onClick={() => void logout()}>Sign out</Button>
