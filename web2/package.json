@@ -1,0 +1,18 @@
+{
+  "name": "indexleague-web2",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": { "dev": "next dev", "build": "next build", "start": "next start", "lint": "next lint" },
+  "dependencies": {
+    "@privy-io/node": "^0.6.0",
+    "@privy-io/react-auth": "^2.0.0",
+    "@upstash/redis": "^1.34.0",
+    "bs58": "^6.0.0",
+    "jose": "^5.9.6",
+    "next": "^14.2.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "tweetnacl": "^1.0.3"
+  },
+  "devDependencies": { "@types/node": "^20.14.0", "@types/react": "^18.3.0", "@types/react-dom": "^18.3.0", "@types/tweetnacl": "^1.0.2", "typescript": "^5.5.0" }
+}
