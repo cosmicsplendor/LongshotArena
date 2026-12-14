@@ -4,3 +4,7 @@ node_modules
 tsconfig.tsbuildinfo
 0
 next-env.d.ts
+.anchor
+target
+test-ledger
+**/*.rs.bk
