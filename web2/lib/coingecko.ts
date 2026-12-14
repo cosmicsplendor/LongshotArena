@@ -83,6 +83,20 @@ export async function getTrendingCoins(limit = 12): Promise<CoinSummary[]> {
     .slice(0, limit);
 }
 
+// Top gainers and losers over 24h.
+export async function getTopGainersLosers(limit = 10): Promise<{ gainers: CoinSummary[]; losers: CoinSummary[] }> {
+  type Resp = { top_gainers: CoinSummary[]; top_losers: CoinSummary[] };
+  const data = await cgFetch<Resp>(
+    '/coins/top_gainers_losers',
+    { vs_currency: 'usd', duration: '24h', top_coins: '300' },
+    MARKETS_TTL,
+  );
+  return {
+    gainers: (data.top_gainers ?? []).slice(0, limit),
+    losers: (data.top_losers ?? []).slice(0, limit),
+  };
+}
+
 // Live prices for specific IDs — used at lock time.
 export async function getPrices(ids: string[]): Promise<Record<string, number>> {
   if (!ids.length) return {};

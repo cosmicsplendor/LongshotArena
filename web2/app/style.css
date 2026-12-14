@@ -1416,9 +1416,31 @@ html[data-theme="dark"] .pct-up { color: var(--accent); }
   border-bottom: 1px solid var(--border);
 }
 
+.modal-tabs {
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.trending-section + .trending-section {
+  border-top: 1px solid var(--border);
+}
+
+.trending-heading {
+  padding: 12px 20px 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
 .modal-results {
-  max-height: 400px;
+  height: 400px;
   overflow-y: auto;
+}
+
+.modal-results > .modal-empty {
+  height: 100%;
 }
 
 .modal-empty {
@@ -1482,6 +1504,22 @@ html[data-theme="dark"] .pct-up { color: var(--accent); }
   color: var(--muted);
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.coin-metrics {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.coin-price {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
   white-space: nowrap;
 }
 

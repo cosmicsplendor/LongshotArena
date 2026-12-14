@@ -8,6 +8,15 @@ interface Props {
   disabledIds: string[];
 }
 
+type Tab = 'trending' | 'results';
+
+function formatPrice(value: number): string {
+  if (!Number.isFinite(value)) return '—';
+  if (value >= 1) return value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const decimals = Math.min(8, Math.max(2, Math.ceil(-Math.log10(value)) + 3));
+  return value.toFixed(decimals);
+}
+
 function CoinRow({ coin, disabled, expanded, onExpand, onPick }: {
   coin: CoinSummary;
   disabled: boolean;
@@ -15,6 +24,7 @@ function CoinRow({ coin, disabled, expanded, onExpand, onPick }: {
   onExpand: () => void;
   onPick: () => void;
 }) {
+  const pct = coin.price_change_percentage_24h ?? 0;
   return (
     <div className={`coin-row${expanded ? ' coin-row-expanded' : ''}${disabled ? ' coin-row-disabled' : ''}`}>
       <button className="coin-row-main" onClick={onExpand} disabled={disabled} aria-expanded={expanded}>
@@ -23,12 +33,24 @@ function CoinRow({ coin, disabled, expanded, onExpand, onPick }: {
           <strong>{coin.symbol.toUpperCase()}</strong>
           <span className="coin-full">{coin.name}</span>
         </span>
+        <span className="coin-metrics">
+          <span className="coin-price">${formatPrice(coin.current_price)}</span>
+          <span className={`pct ${pct >= 0 ? 'pct-up' : 'pct-down'}`}>
+            {pct >= 0 ? '+' : ''}{pct.toFixed(2)}%
+          </span>
+        </span>
       </button>
       {expanded && (
         <div className="coin-detail">
           <div className="coin-stats">
             <span className="coin-stat"><span className="coin-stat-label">Market cap</span>${(coin.market_cap / 1e6).toFixed(1)}M</span>
             <span className="coin-stat"><span className="coin-stat-label">24h vol</span>${(coin.total_volume / 1e6).toFixed(1)}M</span>
+            {Number.isFinite(coin.price_change_percentage_24h) && (
+              <span className="coin-stat">
+                <span className="coin-stat-label">24h</span>
+                {coin.price_change_percentage_24h >= 0 ? '+' : ''}{coin.price_change_percentage_24h.toFixed(1)}%
+              </span>
+            )}
           </div>
           {disabled
             ? <span className="hint">Already in your picks.</span>
@@ -40,13 +62,42 @@ function CoinRow({ coin, disabled, expanded, onExpand, onPick }: {
   );
 }
 
+function CoinList({ coins, disabledIds, expandedId, onExpand, onPick }: {
+  coins: CoinSummary[];
+  disabledIds: string[];
+  expandedId: string | null;
+  onExpand: (id: string) => void;
+  onPick: (coin: CoinSummary) => void;
+}) {
+  return (
+    <>
+      {coins.map((coin) => (
+        <CoinRow
+          key={coin.id}
+          coin={coin}
+          disabled={disabledIds.includes(coin.id)}
+          expanded={expandedId === coin.id}
+          onExpand={() => onExpand(coin.id)}
+          onPick={() => onPick(coin)}
+        />
+      ))}
+    </>
+  );
+}
+
 export function SearchModal({ onSelect, onClose, disabledIds }: Props) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<CoinSummary[]>([]);
   const [loading, setLoading] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>('trending');
+  const [gainers, setGainers] = useState<CoinSummary[]>([]);
+  const [losers, setLosers] = useState<CoinSummary[]>([]);
+  const [trendingLoading, setTrendingLoading] = useState(true);
+  const [trendingError, setTrendingError] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const requestIdRef = useRef(0);
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -55,15 +106,48 @@ export function SearchModal({ onSelect, onClose, disabledIds }: Props) {
     return () => { document.body.style.overflow = ''; };
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch('/api/coins/top-gainers-losers');
+        if (!res.ok) throw new Error('Failed to load trending coins.');
+        const data = await res.json() as { gainers?: CoinSummary[]; losers?: CoinSummary[] };
+        if (cancelled) return;
+        setGainers(data.gainers ?? []);
+        setLosers(data.losers ?? []);
+      } catch {
+        if (!cancelled) setTrendingError(true);
+      } finally {
+        if (!cancelled) setTrendingLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
   const search = useCallback(async (q: string) => {
-    if (!q.trim()) { setResults([]); return; }
+    if (!q.trim()) {
+      requestIdRef.current += 1;
+      setResults([]);
+      setLoading(false);
+      setTab('trending');
+      return;
+    }
+    const requestId = ++requestIdRef.current;
     setLoading(true);
     try {
       const res = await fetch(`/api/coins/search?q=${encodeURIComponent(q)}`);
       const data = await res.json() as { results?: CoinSummary[] };
+      if (requestId !== requestIdRef.current) return;
       setResults(data.results ?? []);
-    } catch { setResults([]); }
-    finally { setLoading(false); }
+      setTab('results');
+    } catch {
+      if (requestId !== requestIdRef.current) return;
+      setResults([]);
+      setTab('results');
+    } finally {
+      if (requestId === requestIdRef.current) setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -78,6 +162,15 @@ export function SearchModal({ onSelect, onClose, disabledIds }: Props) {
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
   }, [onClose]);
+
+  const toggleExpand = useCallback((id: string) => {
+    setExpandedId((current) => current === id ? null : id);
+  }, []);
+
+  const handlePick = useCallback((coin: CoinSummary) => {
+    onSelect(coin);
+    onClose();
+  }, [onSelect, onClose]);
 
   return (
     <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal aria-label="Search tokens">
@@ -95,21 +188,66 @@ export function SearchModal({ onSelect, onClose, disabledIds }: Props) {
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
-        <div className="modal-results">
-          {loading && <div className="modal-empty"><span className="spinner" aria-hidden="true" /></div>}
-          {!loading && query && results.length === 0 && (
-            <div className="modal-empty hint">No results for &ldquo;{query}&rdquo;</div>
+        <div className="modal-tabs">
+          <div className="tab-bar" role="tablist" aria-label="Token lists">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'trending'}
+              className={`tab-btn${tab === 'trending' ? ' tab-active' : ''}`}
+              onClick={() => setTab('trending')}
+            >
+              Trending
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'results'}
+              className={`tab-btn${tab === 'results' ? ' tab-active' : ''}`}
+              onClick={() => setTab('results')}
+            >
+              Results
+            </button>
+          </div>
+        </div>
+        <div className="modal-results" role="tabpanel">
+          {tab === 'trending' ? (
+            trendingLoading ? (
+              <div className="modal-empty"><span className="spinner" aria-hidden="true" /></div>
+            ) : trendingError ? (
+              <div className="modal-empty hint">Couldn&apos;t load top gainers and losers.</div>
+            ) : (
+              <>
+                <div className="trending-section">
+                  <div className="trending-heading">Top gainers</div>
+                  {gainers.length === 0
+                    ? <div className="modal-empty hint">No gainers right now.</div>
+                    : <CoinList coins={gainers} disabledIds={disabledIds} expandedId={expandedId} onExpand={toggleExpand} onPick={handlePick} />
+                  }
+                </div>
+                <div className="trending-section">
+                  <div className="trending-heading">Top losers</div>
+                  {losers.length === 0
+                    ? <div className="modal-empty hint">No losers right now.</div>
+                    : <CoinList coins={losers} disabledIds={disabledIds} expandedId={expandedId} onExpand={toggleExpand} onPick={handlePick} />
+                  }
+                </div>
+              </>
+            )
+          ) : (
+            <>
+              {loading && <div className="modal-empty"><span className="spinner" aria-hidden="true" /></div>}
+              {!loading && !query.trim() && (
+                <div className="modal-empty hint">Search for a token to see results.</div>
+              )}
+              {!loading && query.trim() && results.length === 0 && (
+                <div className="modal-empty hint">No results for &ldquo;{query}&rdquo;</div>
+              )}
+              {!loading && results.length > 0 && (
+                <CoinList coins={results} disabledIds={disabledIds} expandedId={expandedId} onExpand={toggleExpand} onPick={handlePick} />
+              )}
+            </>
           )}
-          {!loading && results.map((coin) => (
-            <CoinRow
-              key={coin.id}
-              coin={coin}
-              disabled={disabledIds.includes(coin.id)}
-              expanded={expandedId === coin.id}
-              onExpand={() => setExpandedId((id) => id === coin.id ? null : coin.id)}
-              onPick={() => { onSelect(coin); onClose(); }}
-            />
-          ))}
         </div>
       </div>
     </div>
