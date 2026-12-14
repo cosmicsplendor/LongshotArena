@@ -145,7 +145,7 @@ export function PortfolioView({ lockedAt, lineups, coins }: Props) {
             </span>
           </div>
           <div className="portfolio-entered" title={new Date(lockedAt).toLocaleString()}>
-            Entered at <strong>{enteredAt}</strong> · Earliest entry wins ties
+            Entered at <strong>{enteredAt}</strong> · Earliest entry wins ties · Data provided by CoinGecko
           </div>
         </div>
         <div className="tab-bar">

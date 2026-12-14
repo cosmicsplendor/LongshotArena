@@ -44,7 +44,21 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             <span className="dot" aria-hidden="true" />
             <span>Built on Solana</span>
             <span className="dot" aria-hidden="true" />
-            <span>One wallet per account · Powered by CoinGecko</span>
+            <span className="coingecko-credit">
+              One wallet per account · Powered by
+              <a
+                href="https://www.coingecko.com/en/api"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Powered by CoinGecko API"
+              >
+                <img
+                  src="/CGAPI-Lockup.svg"
+                  alt="CoinGecko API"
+                  className="coingecko-logo"
+                />
+              </a>
+            </span>
           </footer>
         </div>
       </body>

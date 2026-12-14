@@ -101,7 +101,7 @@ there is a leaderboard endpoint that can get todays realtime leaderboard, one of
 - current season leaderboard, it's calculated during daily resolution and accessibel via seasonLb:{seasonId}-> {username,value}[]
 - archived daily leaderboard is accessible via dailyLb:{dayId} -> {username,value}
 
-proably some indicator to indicate wher current user is located, if they are buried too deep show top 10 and some padding ... i guess and their position
+proably some indicator to indicate where current user is located, if they are buried too deep show top 10 and some padding ... i guess and their position
     
 STEP 5. Misc stuff
 

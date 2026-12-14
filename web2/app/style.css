@@ -176,6 +176,27 @@ a {
   opacity: 0.5;
 }
 
+.coingecko-credit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.coingecko-credit a {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: #ffffff;
+}
+
+.coingecko-logo {
+  display: block;
+  width: auto;
+  height: 24px;
+}
+
 /* ---------- Typography ---------- */
 
 .eyebrow {
