@@ -207,7 +207,7 @@ export default function Home() {
     return (
       <div className="stack" style={{ gap: 24 }}>
         <div className="row-between">
-          <h2 style={{ margin: 0, fontSize: 'clamp(18px,2.5vw,24px)', textTransform: "uppercase", color: "#0FD283" }}>{seasonDay ?? 'Longshot Arena'}</h2>
+          <h2 style={{ margin: 0, fontSize: 'clamp(18px,2.5vw,24px)', textTransform: "uppercase", color: "#0FD283" }}>{seasonDay ?? ''}</h2>
           <AvatarMenu username={username} photoUrl={photoUrl} userId={userId} onLogout={() => void logout()} />
         </div>
         <PickerView token={accessToken} wallet={wallet} onSeasonDay={handleSeasonDay} />

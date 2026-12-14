@@ -217,7 +217,7 @@ export function PickerView({ token, wallet, onSeasonDay }: Props) {
 
       {status && <p className={`status ${status.kind === 'error' ? 'status-error' : status.kind === 'ok' ? 'status-ok' : ''}`} role="status">{status.text}</p>}
 
-      Search trigger
+      {/* Search trigger */}
       <div className="picker-search-row">
         <button className="btn btn-secondary picker-search-btn" onClick={() => setShowSearch(true)}>
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -335,31 +335,40 @@ export function PickerView({ token, wallet, onSeasonDay }: Props) {
 // ---------------------------------------------------------------------------
 // Shared dashboard header — prize hierarchy + countdown
 // ---------------------------------------------------------------------------
-function DashboardHeader({ gameState, balance, secondsToResolution, dayId }: {
+function DashboardHeader({ gameState, balance, secondsToResolution }: {
   gameState: GameState | null;
   balance: { formatted: string; symbol: string } | null;
   secondsToResolution: number;
-  dayId: string | null;
 }) {
+  const winnings = balance ? Number.parseFloat(balance.formatted) : 0;
+  const showWinnings = Number.isFinite(winnings) && winnings > 0;
+
   return (
     <div className="dash-header card">
-      <div className="dash-prizes">
+      <div className="dash-main">
         {gameState && (
-          <>
-            <div className="stat-block">
-              <span className="stat-label">Today's prize</span>
-              <span className="stat-value">${gameState.todaysPrizeAmount.toFixed(2)} <small>USDC</small></span>
+          <div className="dash-prizes">
+            <div className="dash-prize-block">
+              <span className="dash-label">Today&apos;s prize</span>
+              <span className="dash-prize">${gameState.todaysPrizeAmount.toFixed(2)} <small>USDC</small></span>
             </div>
-            <div className="stat-block">
-              <span className="stat-label">Month's prize</span>
-              <span className="stat-value">${gameState.monthsPrizeAmount.toFixed(2)} <small>USDC</small></span>
+            <div className="dash-prize-block">
+              <span className="dash-label">Month&apos;s prize</span>
+              <span className="dash-prize">${gameState.monthsPrizeAmount.toFixed(2)} <small>USDC</small></span>
             </div>
-          </>
+          </div>
+        )}
+        {showWinnings && balance && (
+          <div className="dash-secondary">
+            <div className="dash-meta">
+              <span className="dash-label">Winnings</span>
+              <span className="dash-meta-value">${balance.formatted} <small>{balance.symbol}</small></span>
+            </div>
+          </div>
         )}
       </div>
       <div className="dash-countdown">
         <CountdownTimer initialSeconds={secondsToResolution} />
-        {dayId && <span className="hint" style={{ fontSize: 11 }}>Day #{dayId}</span>}
       </div>
     </div>
   );

@@ -1,11 +1,14 @@
 import 'server-only';
 
-const BASE = 'https://api.coingecko.com/api/v3';
-const API_KEY = process.env.COINGECKO_API_KEY ?? '';
+const API_KEY = (process.env.COINGECKO_API_KEY ?? '').trim();
+const isProKey = API_KEY.startsWith('CG-');
+const BASE = isProKey
+  ? 'https://pro-api.coingecko.com/api/v3'
+  : (process.env.COINGECKO_BASE_URL?.trim() || 'https://api.coingecko.com/api/v3');
 
 function authHeaders(): HeadersInit {
   if (!API_KEY) return {};
-  return API_KEY.startsWith('CG-')
+  return isProKey
     ? { 'x-cg-pro-api-key': API_KEY }
     : { 'x-cg-demo-api-key': API_KEY };
 }

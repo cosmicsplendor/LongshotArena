@@ -90,7 +90,7 @@ export function SearchModal({ onSelect, onClose, disabledIds }: Props) {
           <input
             ref={inputRef}
             className="input"
-            placeholder="Search Solana ecosystem tokens…"
+            placeholder="Search Crypto Assets"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
