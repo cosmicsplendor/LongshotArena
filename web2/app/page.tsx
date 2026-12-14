@@ -88,13 +88,14 @@ export default function Home() {
           <div className="hero-copy">
             <p className="eyebrow">Daily crypto lineups · Solana</p>
             <h1>Six picks. <span className="glow">One shot.</span> Real prizes.</h1>
-            <p className="lede">Build a lineup of six crypto assets before the daily lock. Highest portfolio value at resolution takes the pot — verified on-chain and settled in USDC.</p>
+            <p className="lede">Build a lineup of six crypto assets on Solana every day. Highest portfolio value at resolution takes the pot — verified on-chain and settled in USDC. <strong>Free forever</strong> — no entry fees, ever.</p>
             <div className="cta-row">
               <Button onClick={() => void signIn('google')} loading={signingIn === 'google'} loadingText="Opening Google…">Continue with Google</Button>
               <Button variant="secondary" onClick={() => void signIn('twitter')} loading={signingIn === 'twitter'} loadingText="Opening X…">Continue with X</Button>
             </div>
             {status && <p className={`status ${status.kind === 'error' ? 'status-error' : ''}`} role="status" style={{ marginTop: 20 }}>{status.text}</p>}
             <div className="stats">
+              <div className="stat"><div className="stat-value">Free</div><div className="stat-label">Forever</div></div>
               <div className="stat"><div className="stat-value">6</div><div className="stat-label">Picks per day</div></div>
               <div className="stat"><div className="stat-value">USDC</div><div className="stat-label">Prize pool</div></div>
               <div className="stat"><div className="stat-value">On-chain</div><div className="stat-label">Resolution</div></div>

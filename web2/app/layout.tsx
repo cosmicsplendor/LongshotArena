@@ -9,13 +9,14 @@ export const metadata: Metadata = {
   description: 'Daily crypto lineups on Solana. Six picks, one shot, real prizes.',
 };
 
-// Runs before paint so the correct theme is applied without a flash.
-const themeScript = `(function(){try{var t=localStorage.getItem('theme');if(t!=='light'&&t!=='dark'){t=window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';}document.documentElement.dataset.theme=t;}catch(e){document.documentElement.dataset.theme='dark';}})();`;
+// Dark is the default (set on <html> below). This runs before paint and only
+// overrides when the visitor previously picked a theme.
+const themeScript = `(function(){try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark'){document.documentElement.dataset.theme=t;}}catch(e){}})();`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const configured = Boolean(process.env.NEXT_PUBLIC_PRIVY_APP_ID);
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" data-theme="dark" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>

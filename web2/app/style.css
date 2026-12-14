@@ -283,6 +283,17 @@ h2 {
   isolation: isolate;
 }
 
+/* Soft glow plate so the art reads on light backgrounds too. */
+.hero-art::before {
+  content: "";
+  position: absolute;
+  inset: 6%;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 46%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 68%);
+  filter: blur(14px);
+}
+
 .hero-art .orb {
   position: absolute;
   inset: 0;
@@ -296,22 +307,22 @@ h2 {
 .orb-a {
   width: 62%;
   height: 62%;
-  background: radial-gradient(circle at 30% 30%, var(--accent), transparent 68%);
+  background: radial-gradient(circle at 30% 30%, color-mix(in srgb, var(--accent) 60%, var(--accent-deep)), transparent 68%);
   animation: drift-a 16s ease-in-out infinite;
 }
 
 .orb-b {
   width: 48%;
   height: 48%;
-  background: radial-gradient(circle at 70% 65%, color-mix(in srgb, var(--accent) 40%, #38bdf8), transparent 66%);
+  background: radial-gradient(circle at 70% 65%, color-mix(in srgb, var(--accent-deep) 55%, #22d3ee), transparent 66%);
   animation: drift-b 21s ease-in-out infinite;
-  opacity: 0.5;
+  opacity: 0.45;
 }
 
 .orb-c {
   width: 74%;
   height: 74%;
-  background: radial-gradient(circle at 50% 80%, color-mix(in srgb, var(--text) 22%, transparent), transparent 70%);
+  background: radial-gradient(circle at 50% 80%, color-mix(in srgb, var(--text) 12%, transparent), transparent 70%);
   animation: drift-c 26s ease-in-out infinite;
   opacity: 0.35;
 }
@@ -322,7 +333,7 @@ h2 {
   width: 100%;
   height: 100%;
   fill: none;
-  stroke: var(--border-2);
+  stroke: color-mix(in srgb, var(--accent-deep) 30%, transparent);
   animation: spin 60s linear infinite;
   will-change: transform;
 }
@@ -332,8 +343,31 @@ h2 {
 }
 
 .hero-art .rings circle:nth-child(2) {
-  stroke: color-mix(in srgb, var(--accent) 55%, transparent);
+  stroke: color-mix(in srgb, var(--accent) 70%, transparent);
   stroke-dasharray: 3 12;
+}
+
+/* Dark mode: brighter glow and a deeper shadow layer. */
+html[data-theme="dark"] .hero-art::before {
+  background: radial-gradient(circle at 50% 46%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 68%);
+}
+
+html[data-theme="dark"] .orb-a {
+  background: radial-gradient(circle at 30% 30%, var(--accent), transparent 68%);
+}
+
+html[data-theme="dark"] .orb-b {
+  background: radial-gradient(circle at 70% 65%, color-mix(in srgb, var(--accent) 40%, #38bdf8), transparent 66%);
+  opacity: 0.5;
+}
+
+html[data-theme="dark"] .orb-c {
+  background: radial-gradient(circle at 50% 80%, color-mix(in srgb, var(--text) 22%, transparent), transparent 70%);
+  opacity: 0.35;
+}
+
+html[data-theme="dark"] .hero-art .rings {
+  stroke: var(--border-2);
 }
 
 .hero-art .core {
