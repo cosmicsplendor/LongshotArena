@@ -755,3 +755,541 @@ html[data-theme="dark"] .icon-link {
     transform: none;
   }
 }
+
+/* ============================================================
+   Lineup / Dashboard additions
+   ============================================================ */
+
+/* ---------- Dashboard header ---------- */
+
+.dash-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.dash-prizes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+}
+
+.dash-countdown {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+/* ---------- Countdown ---------- */
+
+.countdown {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+}
+
+.countdown-label {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.countdown-clock {
+  font-family: var(--mono);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  transition: color 0.3s ease;
+}
+
+.countdown-urgent .countdown-clock {
+  color: #f87171;
+}
+
+/* ---------- Price change badges ---------- */
+
+.pct {
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.pct-up { color: var(--accent-deep); }
+html[data-theme="dark"] .pct-up { color: var(--accent); }
+.pct-down { color: #f87171; }
+
+.pct-lg {
+  font-size: 16px;
+}
+
+/* ---------- Picker ---------- */
+
+.picker-search-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.picker-search-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.picks-list {
+  display: grid;
+  gap: 8px;
+}
+
+.pick-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--panel);
+  transition: border-color 0.15s ease;
+}
+
+.pick-item:hover {
+  border-color: var(--border-2);
+}
+
+.pick-rank {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  min-width: 24px;
+}
+
+.pick-slug {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pick-price {
+  font-size: 13px;
+  color: var(--text-2);
+  font-family: var(--mono);
+}
+
+.pick-remove {
+  color: var(--muted);
+  min-height: 28px;
+  padding: 0 6px;
+  font-size: 13px;
+}
+
+.pick-remove:hover {
+  color: #f87171;
+}
+
+.picker-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.picker-actions .btn {
+  flex: 1;
+  min-width: 120px;
+}
+
+/* ---------- Coin images ---------- */
+
+.coin-img {
+  border-radius: 50%;
+  flex-shrink: 0;
+  object-fit: cover;
+}
+
+.coin-img-sm {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+/* ---------- Tab bar ---------- */
+
+.tab-bar {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: var(--radius);
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.tab-btn {
+  padding: 5px 14px;
+  border: none;
+  border-radius: calc(var(--radius) - 2px);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.tab-btn:hover {
+  color: var(--text);
+}
+
+.tab-active {
+  background: var(--panel-solid);
+  color: var(--text);
+  box-shadow: 0 1px 4px rgba(0,0,0,0.12);
+}
+
+.tab-content {
+  min-height: 60px;
+}
+
+.tab-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 60px;
+  color: var(--muted);
+}
+
+/* ---------- Coin tabs ---------- */
+
+.coin-tabs {
+  display: grid;
+  gap: 12px;
+}
+
+.coin-chip-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.coin-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-2);
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s, transform 0.15s;
+}
+
+.coin-chip:not(:disabled):hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.coin-chip-disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.coin-chip-sym {
+  font-weight: 700;
+}
+
+/* ---------- Search modal ---------- */
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: clamp(16px, 5vw, 60px) 16px;
+  overflow-y: auto;
+}
+
+.modal-panel {
+  width: 100%;
+  max-width: 560px;
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-lg);
+  background: var(--panel-solid);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.modal-header h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.modal-search-row {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.modal-results {
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+.modal-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 20px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* ---------- Coin rows in search modal ---------- */
+
+.coin-row {
+  border-bottom: 1px solid var(--border);
+}
+
+.coin-row:last-child {
+  border-bottom: none;
+}
+
+.coin-row-disabled .coin-row-main {
+  opacity: 0.45;
+}
+
+.coin-row-main {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 20px;
+  background: transparent;
+  border: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.12s ease;
+}
+
+.coin-row-main:not(:disabled):hover {
+  background: var(--accent-soft);
+}
+
+.coin-name {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: hidden;
+}
+
+.coin-name strong {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.coin-full {
+  font-size: 12px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.coin-price {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.coin-detail {
+  padding: 10px 20px 16px 56px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  animation: fade-in 0.15s ease;
+}
+
+.coin-stats {
+  display: flex;
+  gap: 16px;
+  flex: 1;
+  flex-wrap: wrap;
+}
+
+.coin-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.coin-stat-label {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ---------- Portfolio ---------- */
+
+.portfolio {
+  display: grid;
+  gap: 16px;
+}
+
+.portfolio-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.portfolio-label {
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+
+.portfolio-total {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.portfolio-bars {
+  display: grid;
+  gap: 10px;
+}
+
+.pbar-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pbar-rank {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  min-width: 24px;
+}
+
+.pbar-name {
+  font-size: 13px;
+  font-weight: 600;
+  min-width: 100px;
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-transform: capitalize;
+}
+
+.pbar-track {
+  flex: 1;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.pbar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.pbar-up   { background: linear-gradient(90deg, var(--accent-deep), var(--accent)); }
+.pbar-down { background: #f87171; }
+
+.pbar-value {
+  font-family: var(--mono);
+  font-size: 13px;
+  min-width: 56px;
+  text-align: right;
+}
+
+/* ---------- Chart ---------- */
+
+.portfolio-chart-area {
+  min-height: 100px;
+}
+
+.chart-wrap {
+  width: 100%;
+  overflow: hidden;
+}
+
+.chart-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+
+/* ---------- Dashboard overall ---------- */
+
+.dashboard {
+  gap: 20px;
+}
+
+@media (max-width: 520px) {
+  .dash-header {
+    flex-direction: column;
+  }
+  .dash-countdown {
+    align-items: flex-start;
+  }
+  .picker-actions {
+    flex-direction: column;
+  }
+  .pbar-name {
+    min-width: 70px;
+    max-width: 80px;
+  }
+}
