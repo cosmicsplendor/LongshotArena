@@ -1,3 +1,6 @@
 web2/.env
 node_modules
 .next
+tsconfig.tsbuildinfo
+0
+next-env.d
