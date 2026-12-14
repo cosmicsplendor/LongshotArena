@@ -3,7 +3,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/button';
 import { CountdownTimer } from '@/components/countdown-timer';
 import { SearchModal } from '@/components/search-modal';
-import { CoinTabs } from '@/components/coin-tabs';
 import { PortfolioView } from '@/components/portfolio-view';
 import type { CoinSummary, LockedLineup, GameState, ConfigState } from '@/lib/types';
 
@@ -171,15 +170,9 @@ export function PickerView({ token, wallet }: Props) {
 
       {picks.length === 0 && (
         <p className="hint" style={{ textAlign: 'center', padding: '16px 0' }}>
-          Search for tokens above, or pick from trending below.
+          Click &ldquo;Search tokens&rdquo; to find and add picks.
         </p>
       )}
-
-      {/* Trending / sponsored tabs */}
-      <CoinTabs
-        disabledIds={picks}
-        onPick={(coin) => addPick(coin)}
-      />
 
       {/* Action buttons */}
       <div className="picker-actions">

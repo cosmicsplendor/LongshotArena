@@ -24,6 +24,7 @@ export default function Home() {
   const [wallet, setWallet] = useState<string | null>(null);
   const [balance, setBalance] = useState<Balance | null>(null);
   const [accessToken, setAccessToken] = useState<string | null>(null);
+  const [profileLoading, setProfileLoading] = useState(false);
   const [name, setName] = useState('');
   const [status, setStatus] = useState<Status | null>(null);
   const [claiming, setClaiming] = useState(false);
@@ -37,19 +38,23 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    if (!authenticated) { setUsername(null); setWallet(null); setBalance(null); setStatus(null); return; }
+    if (!authenticated) { setUsername(null); setWallet(null); setBalance(null); setStatus(null); setProfileLoading(false); return; }
     let cancelled = false;
+    setProfileLoading(true);
     void (async () => {
       try {
-        const me = await api('/api/me', (await getAccessToken())!);
+        const token = (await getAccessToken())!;
+        const me = await api('/api/me', token);
         if (cancelled) return;
         setUsername(me.username);
         setWallet(me.wallet ?? null);
-        setAccessToken((await getAccessToken())!);
+        setAccessToken(token);
         if (me.wallet) void loadBalance(me.wallet);
       } catch (error) {
         if (cancelled) return;
         if (error instanceof Error && !error.message.includes('Username not claimed')) setStatus({ kind: 'error', text: error.message });
+      } finally {
+        if (!cancelled) setProfileLoading(false);
       }
     })();
     return () => { cancelled = true; };
@@ -90,7 +95,7 @@ export default function Home() {
           <div className="hero-copy">
             <p className="eyebrow">Daily crypto lineups · Solana</p>
             <h1>Six picks. <span className="glow">One shot.</span> Real prizes.</h1>
-            <p className="lede">Build a lineup of six crypto assets on solana every day. Highest portfolio value at resolution takes the pot. Verifiable on-chain and settled in USDC. Free to play.</p>
+            <p className="lede">Build a lineup of six crypto assets every day. Highest portfolio value at resolution takes the pot. Verifiable on-chain and settled in USDC. Free to play.</p>
             <div className="cta-row">
               <Button onClick={() => void signIn('google')} loading={signingIn === 'google'} loadingText="Opening Google…">Continue with Google</Button>
               <Button variant="secondary" onClick={() => void signIn('twitter')} loading={signingIn === 'twitter'} loadingText="Opening X…">Continue with X</Button>

@@ -1,10 +1,10 @@
-import { getTrendingSolanaCoins } from '@/lib/coingecko';
+import { getTrendingCoins } from '@/lib/coingecko';
 export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
 
-/** GET /api/coins/trending — most volatile Solana ecosystem coins by 24h change. */
 export async function GET() {
   try {
-    const coins = await getTrendingSolanaCoins(12);
+    const coins = await getTrendingCoins(12);
     return Response.json({ coins });
   } catch (error) {
     console.error('[coins/trending]', error instanceof Error ? error.message : error);
