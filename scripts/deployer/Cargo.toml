@@ -1,0 +1,19 @@
+[workspace]
+
+[package]
+name = "longshot_deployer"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+anchor-lang = "1.2.2"
+longshot_arena = { path = "../../programs/longshot_arena", features = ["cpi"] }
+solana-commitment-config = "3.1.1"
+solana-instruction = "3.4.0"
+solana-keypair = "3.1.2"
+solana-message = "3.1.0"
+solana-pubkey = "3.0.0"
+solana-rpc-client = "3.1.14"
+solana-signer = "3.0.1"
+solana-transaction = "3.1.0"
+spl-associated-token-account-interface = "2.0.0"
