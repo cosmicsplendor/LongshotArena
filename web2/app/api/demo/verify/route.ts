@@ -14,9 +14,8 @@ export async function POST(req: Request) {
     if (!nonce) return Response.json({ error: 'Nonce expired or already used.' }, { status: 400 });
 
     // The linked accounts are retrieved from Privy using the authenticated DID. Client-supplied addresses are never treated as proof of linkage.
-    const user = await privy.users().get({ id: did });
-    const linked = (user as { linked_accounts?: Array<{ type?: string; address?: string; chain_type?: string }> }).linked_accounts ?? [];
-    const isLinked = linked.some((account) => account.type === 'wallet' && account.address?.toLowerCase() === address.toLowerCase() && (!account.chain_type || account.chain_type === 'solana'));
+    const user = await privy.users()._get(did);
+    const isLinked = user.linked_accounts.some((account) => account.type === 'wallet' && account.address?.toLowerCase() === address.toLowerCase() && account.chain_type === 'solana');
     if (!isLinked) return Response.json({ error: 'Wallet is not linked to this account.' }, { status: 403 });
     let publicKey: Uint8Array; let sig: Uint8Array;
     try { publicKey = bs58.decode(address); sig = bs58.decode(signature); } catch { return Response.json({ error: 'Invalid wallet signature.' }, { status: 400 }); }

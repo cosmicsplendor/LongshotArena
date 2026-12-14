@@ -6,7 +6,7 @@ export async function POST(req: Request) {
     const body = await req.json();
     const username = typeof body.username === 'string' ? body.username.toLowerCase() : '';
     if (!validUsername(username)) return Response.json({ error: 'Use 3–20 lowercase letters, numbers, or underscores.' }, { status: 400 });
-    const claim = await redis.eval<number>(
+    const claim = await redis.eval<[string, string], number>(
       "if redis.call('GET', KEYS[2]) then return 2 end; if redis.call('SET', KEYS[1], ARGV[1], 'NX') then redis.call('SET', KEYS[2], ARGV[2]); return 1 else return 0 end",
       [`username:${username}`, `did:${did}`], [did, username]
     );
