@@ -73,11 +73,13 @@ STEP 3. Logged in Home Page.
     while we are at it let's build search api route as well in backend that bring results from coingecko api. the items once shown can be clicked on and it expands in line no new page to show it's performance graph of sort, there is a pick btn alongside it to pick it. and also cancel search btn
     when saving or locking make sure to use coingecko slug based unique names. use coingecko skills if you have them. please use coingecko api from .env, or just provide an example under .env.example  how to add it
 
+    Important Note: only use solana ecosystem assets: /api/v3/coins/markets?vs_currency=usd&category=solana-ecosystem&per_page=250&page=N
+
     if picked items exist, homepage shows those picked items.
 
     also show misc information like perhaps today's and this month's prize money in appropriate places. this is a mini dashboard remember. use solana routes for these info
 
-    user balance is also shown passing wallet address to the solana balance endpoint. this is dollar amount, usdc e6 so normalize, shown appropriately. dark/bright mode toggle up top alongside
+    user balance is also shown passing wallet address to the solana balance endpoint. this is dollar amount, usdc e6 so normalize, shown appropriately. 
 
     Ok now another important part i forgot: when locked is true, then show their portfolio multi tab visualization:
     Default: ranked horizontal bars of the six assets, animated by time
