@@ -1,10 +1,21 @@
 'use client';
 import { useEffect, useState, useCallback } from 'react';
-import type { LineupEntry } from '@/lib/types';
+import type { CoinSummary, LineupEntry } from '@/lib/types';
 
 interface Props {
   lockedAt: number;         // unix ms
   lineups: LineupEntry[];   // 6 entries with slug + initialPrice
+  coins?: Record<string, CoinSummary>;
+}
+
+function CoinIcon({ coin, slug }: { coin?: CoinSummary; slug: string }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { setFailed(false); }, [coin?.image]);
+  const fallback = (coin?.symbol ?? slug.split('-')[0]).slice(0, 3).toUpperCase();
+  if (coin?.image && !failed) {
+    return <img src={coin.image} alt="" width={24} height={24} className="pbar-icon" onError={() => setFailed(true)} />;
+  }
+  return <span className="pbar-icon pbar-icon-fallback" aria-hidden="true">{fallback}</span>;
 }
 
 interface PriceMap { [slug: string]: number }
@@ -25,7 +36,7 @@ function calcPortfolio(lineups: LineupEntry[], currentPrices: PriceMap) {
 
 type OhlcPoint = { timestamp: number; open: number; high: number; low: number; close: number };
 
-export function PortfolioView({ lockedAt, lineups }: Props) {
+export function PortfolioView({ lockedAt, lineups, coins }: Props) {
   const [view, setView] = useState<'bars' | 'chart'>('bars');
   const [prices, setPrices] = useState<PriceMap>({});
   const [chartData, setChartData] = useState<Record<string, OhlcPoint[]> | null>(null);
@@ -81,7 +92,7 @@ export function PortfolioView({ lockedAt, lineups }: Props) {
       {/* Aggregate header */}
       <div className="portfolio-header">
         <div>
-          <div className="portfolio-label">Today's portfolio value</div>
+          <div className="portfolio-label" style={{marginTop: 20}}>Today's portfolio value</div>
           <div className="portfolio-total">
             <span className="balance-value">${totalValue.toFixed(2)}</span>
             <span className={`pct pct-lg ${totalChangePct >= 0 ? 'pct-up' : 'pct-down'}`}>
@@ -102,10 +113,14 @@ export function PortfolioView({ lockedAt, lineups }: Props) {
         <div className="portfolio-bars">
           {sorted.map((entry, i) => {
             const pct = (entry.currentValue / maxValue) * 100;
+            const coin = coins?.[entry.slug];
             return (
               <div key={entry.slug} className="pbar-row">
                 <span className="pbar-rank">#{i + 1}</span>
-                <span className="pbar-name">{entry.slug.replace(/-/g, ' ')}</span>
+                <span className="pbar-coin">
+                  <CoinIcon coin={coin} slug={entry.slug} />
+                  <span className="pbar-name">{coin?.name ?? entry.slug.replace(/-/g, ' ')}</span>
+                </span>
                 <div className="pbar-track">
                   <div
                     className={`pbar-fill ${entry.changePct >= 0 ? 'pbar-up' : 'pbar-down'}`}
@@ -126,7 +141,7 @@ export function PortfolioView({ lockedAt, lineups }: Props) {
         <div className="portfolio-chart-area">
           {chartLoading && <div className="tab-empty"><span className="spinner" aria-hidden="true" /></div>}
           {!chartLoading && chartData && (
-            <ChartCanvas lockedAt={lockedAt} data={chartData} lineups={lineups} prices={prices} />
+            <ChartCanvas lockedAt={lockedAt} data={chartData} lineups={lineups} prices={prices} coins={coins} />
           )}
         </div>
       )}
@@ -138,11 +153,12 @@ export function PortfolioView({ lockedAt, lineups }: Props) {
 // Minimal SVG chart — normalized price lines since lock
 // ---------------------------------------------------------------------------
 
-function ChartCanvas({ lockedAt, data, lineups, prices }: {
+function ChartCanvas({ lockedAt, data, lineups, prices, coins }: {
   lockedAt: number;
   data: Record<string, OhlcPoint[]>;
   lineups: LineupEntry[];
   prices: PriceMap;
+  coins?: Record<string, CoinSummary>;
 }) {
   const now = Date.now();
   const elapsedMs = now - lockedAt;
@@ -163,7 +179,7 @@ function ChartCanvas({ lockedAt, data, lineups, prices }: {
     return <p className="hint tab-empty">Not enough data yet — check back later.</p>;
   }
 
-  const W = 600, H = 220, PADL = 40, PADR = 10, PADT = 10, PADB = 24;
+  const W = 600, H = 220, PADL = 48, PADR = 10, PADT = 10, PADB = 24;
   const tMin = lockedAt;
   const tMax = now;
 
@@ -186,17 +202,52 @@ function ChartCanvas({ lockedAt, data, lineups, prices }: {
     return Array.from({ length: count }, (_, i) => tMin + (i / (count - 1)) * (tMax - tMin));
   })();
 
+  const yTicks = Array.from({ length: 4 }, (_, i) => yMin + (i / 3) * (yMax - yMin));
+
   return (
     <div className="chart-wrap">
       <svg viewBox={`0 0 ${W} ${H}`} className="chart-svg" role="img" aria-label="Portfolio performance chart">
+        {/* Vertical grid */}
+        {ticks.map((t) => (
+          <line
+            key={`vg-${t}`}
+            x1={xOf(t)} x2={xOf(t)} y1={PADT} y2={H - PADB}
+            stroke="var(--border)" strokeWidth={1}
+          />
+        ))}
+        {/* Horizontal grid + percent labels */}
+        {yTicks.map((v) => {
+          const pct = (v - 1) * 100;
+          return (
+            <g key={`hg-${v}`}>
+              <line
+                x1={PADL} x2={W - PADR} y1={yOf(v)} y2={yOf(v)}
+                stroke="var(--border)" strokeWidth={1}
+              />
+              <text
+                x={PADL - 8} y={yOf(v) + 3} fontSize={9}
+                fill="var(--muted)" textAnchor="end"
+              >
+                {pct >= 0 ? '+' : ''}{pct.toFixed(2)}%
+              </text>
+            </g>
+          );
+        })}
         {/* Zero line (y=1.0) */}
         {yMin < 1 && yMax > 1 && (
           <line x1={PADL} x2={W - PADR} y1={yOf(1)} y2={yOf(1)}
             stroke="var(--border-2)" strokeWidth={1} strokeDasharray="4 6" />
         )}
         {/* Time axis ticks */}
-        {ticks.map((t) => (
-          <text key={t} x={xOf(t)} y={H} fontSize={9} fill="var(--muted)" textAnchor="middle">
+        {ticks.map((t, i) => (
+          <text
+            key={t}
+            x={xOf(t)}
+            y={H - 2}
+            fontSize={9}
+            fill="var(--muted)"
+            textAnchor={i === 0 ? 'start' : i === ticks.length - 1 ? 'end' : 'middle'}
+          >
             {new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
           </text>
         ))}
@@ -209,14 +260,15 @@ function ChartCanvas({ lockedAt, data, lineups, prices }: {
           }).join(' ');
           return <path key={s.slug} d={d} fill="none" stroke={COLORS[i % COLORS.length]} strokeWidth={1.8} strokeLinejoin="round" strokeLinecap="round" />;
         })}
-        {/* Legend dots */}
-        {series.map((s, i) => (
-          <g key={`leg-${s.slug}`} transform={`translate(${PADL + i * 85}, ${H - 6})`}>
-            <circle r={4} fill={COLORS[i % COLORS.length]} />
-            <text x={8} y={4} fontSize={9} fill="var(--text-2)">{s.slug.slice(0, 10)}</text>
-          </g>
-        ))}
       </svg>
+      <div className="chart-legend">
+        {series.map((s, i) => (
+          <span key={`leg-${s.slug}`} className="chart-legend-item">
+            <span className="chart-legend-dot" style={{ background: COLORS[i % COLORS.length] }} aria-hidden="true" />
+            {coins?.[s.slug]?.name ?? s.slug}
+          </span>
+        ))}
+      </div>
       <p className="hint" style={{ fontSize: 11, textAlign: 'right', marginTop: 4 }}>
         {elapsedMs < 15 * 60 * 1000
           ? 'Two data points: lock price and current price.'

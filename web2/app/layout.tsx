@@ -44,7 +44,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             <span className="dot" aria-hidden="true" />
             <span>Built on Solana</span>
             <span className="dot" aria-hidden="true" />
-            <span>One wallet per account · your username is your identity</span>
+            <span>One wallet per account · Powered by CoinGecko</span>
           </footer>
         </div>
       </body>

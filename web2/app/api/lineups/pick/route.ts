@@ -33,14 +33,16 @@ export async function GET(req: Request) {
     ]);
 
     const picks = picked ?? [];
+    const lockedSlugs = ((locked as { lineups?: { slug: string }[] } | null)?.lineups ?? []).map((l) => l.slug);
+    const ids = [...new Set([...picks, ...lockedSlugs])];
     let coins: CoinSummary[] = [];
-    if (picks.length > 0) {
+    if (ids.length > 0) {
       try {
         const top = await getTopMarkets();
         const byId = new Map(top.map((coin) => [coin.id, coin]));
         const found: CoinSummary[] = [];
         const missing: string[] = [];
-        for (const id of picks) {
+        for (const id of ids) {
           const coin = byId.get(id);
           if (coin) found.push(coin);
           else missing.push(id);

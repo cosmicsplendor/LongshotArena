@@ -199,7 +199,7 @@ export function PickerView({ token, wallet, onSeasonDay }: Props) {
           secondsToResolution={secondsToResolution}
         />
         {status && <p className={`status ${status.kind === 'error' ? 'status-error' : 'status-ok'}`} role="status">{status.text}</p>}
-        <PortfolioView lockedAt={locked.lockedAt} lineups={locked.lineups} />
+        <PortfolioView lockedAt={locked.lockedAt} lineups={locked.lineups} coins={coinCache} />
       </div>
     );
   }
