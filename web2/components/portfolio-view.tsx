@@ -185,14 +185,27 @@ function ChartCanvas({ lockedAt, data, lineups, prices, coins }: {
 
   // Normalize all close prices relative to initial (1.0 = no change).
   const allNorm = series.flatMap((s) => s.points.map((p) => p.close / s.initialPrice));
-  const yMin = Math.min(...allNorm) * 0.995;
-  const yMax = Math.max(...allNorm) * 1.005;
+  const pcts = allNorm.map((n) => (n - 1) * 100);
+  const rawLo = Math.min(0, ...pcts);
+  const rawHi = Math.max(0, ...pcts);
+  const span = Math.max(rawHi - rawLo, 0.1);
+  const NICE_STEPS = [0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100];
+  const step = NICE_STEPS.find((s) => s >= span / 4) ?? 100;
+  let pLo = Math.floor(rawLo / step) * step;
+  let pHi = Math.ceil(rawHi / step) * step;
+  if (pLo === pHi) { pLo -= step; pHi += step; }
+  const tickCount = Math.round((pHi - pLo) / step);
+  const yTickVals = Array.from({ length: tickCount + 1 }, (_, i) => pLo + i * step);
+  const labelDecimals = step >= 1 ? 0 : step >= 0.1 ? 1 : 2;
 
   function xOf(t: number) {
     return PADL + ((t - tMin) / (tMax - tMin)) * (W - PADL - PADR);
   }
+  function yOfPct(pct: number) {
+    return PADT + (1 - (pct - pLo) / (pHi - pLo)) * (H - PADT - PADB);
+  }
   function yOf(norm: number) {
-    return PADT + (1 - (norm - yMin) / (yMax - yMin)) * (H - PADT - PADB);
+    return yOfPct((norm - 1) * 100);
   }
 
   const COLORS = ['#14f195', '#8b5cf6', '#f97316', '#06b6d4', '#f43f5e', '#facc15'];
@@ -202,42 +215,53 @@ function ChartCanvas({ lockedAt, data, lineups, prices, coins }: {
     return Array.from({ length: count }, (_, i) => tMin + (i / (count - 1)) * (tMax - tMin));
   })();
 
-  const yTicks = Array.from({ length: 4 }, (_, i) => yMin + (i / 3) * (yMax - yMin));
+  // Aggregate portfolio line: equal-weight average of normalized coin lines.
+  function valueAt(points: { timestamp: number; close: number }[], t: number) {
+    if (t <= points[0].timestamp) return points[0].close;
+    for (let i = 1; i < points.length; i++) {
+      if (t <= points[i].timestamp) {
+        const a = points[i - 1];
+        const b = points[i];
+        const span = b.timestamp - a.timestamp || 1;
+        return a.close + ((t - a.timestamp) / span) * (b.close - a.close);
+      }
+    }
+    return points[points.length - 1].close;
+  }
+  const aggTimes = [...new Set(series.flatMap((s) => s.points.map((p) => p.timestamp)))].sort((a, b) => a - b);
+  const aggregate = aggTimes.map((t) => ({
+    timestamp: t,
+    norm: series.reduce((sum, s) => sum + valueAt(s.points, t) / s.initialPrice, 0) / series.length,
+  }));
 
   return (
     <div className="chart-wrap">
       <svg viewBox={`0 0 ${W} ${H}`} className="chart-svg" role="img" aria-label="Portfolio performance chart">
-        {/* Vertical grid */}
-        {ticks.map((t) => (
-          <line
-            key={`vg-${t}`}
-            x1={xOf(t)} x2={xOf(t)} y1={PADT} y2={H - PADB}
-            stroke="var(--border)" strokeWidth={1}
-          />
-        ))}
         {/* Horizontal grid + percent labels */}
-        {yTicks.map((v) => {
-          const pct = (v - 1) * 100;
+        {yTickVals.map((v) => {
+          const isZero = Math.abs(v) < 1e-9;
           return (
             <g key={`hg-${v}`}>
-              <line
-                x1={PADL} x2={W - PADR} y1={yOf(v)} y2={yOf(v)}
-                stroke="var(--border)" strokeWidth={1}
-              />
+              {!isZero && (
+                <line
+                  x1={PADL} x2={W - PADR} y1={yOfPct(v)} y2={yOfPct(v)}
+                  stroke="var(--border)" strokeWidth={1}
+                />
+              )}
               <text
-                x={PADL - 8} y={yOf(v) + 3} fontSize={9}
-                fill="var(--muted)" textAnchor="end"
+                x={PADL - 8} y={yOfPct(v) + 3} fontSize={9}
+                fill={isZero ? 'var(--text-2)' : 'var(--muted)'}
+                fontWeight={isZero ? 600 : 400}
+                textAnchor="end"
               >
-                {pct >= 0 ? '+' : ''}{pct.toFixed(2)}%
+                {isZero ? '0%' : `${v > 0 ? '+' : '-'}${Math.abs(v).toFixed(labelDecimals)}%`}
               </text>
             </g>
           );
         })}
-        {/* Zero line (y=1.0) */}
-        {yMin < 1 && yMax > 1 && (
-          <line x1={PADL} x2={W - PADR} y1={yOf(1)} y2={yOf(1)}
-            stroke="var(--border-2)" strokeWidth={1} strokeDasharray="4 6" />
-        )}
+        {/* Zero reference line */}
+        <line x1={PADL} x2={W - PADR} y1={yOfPct(0)} y2={yOfPct(0)}
+          stroke="var(--border-2)" strokeWidth={1.2} />
         {/* Time axis ticks */}
         {ticks.map((t, i) => (
           <text
@@ -258,10 +282,23 @@ function ChartCanvas({ lockedAt, data, lineups, prices, coins }: {
             const y = yOf(p.close / s.initialPrice);
             return `${j === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`;
           }).join(' ');
-          return <path key={s.slug} d={d} fill="none" stroke={COLORS[i % COLORS.length]} strokeWidth={1.8} strokeLinejoin="round" strokeLinecap="round" />;
+          return <path key={s.slug} d={d} fill="none" stroke={COLORS[i % COLORS.length]} strokeWidth={1.2} strokeLinejoin="round" strokeLinecap="round" />;
         })}
+        {/* Aggregate total line */}
+        <path
+          d={aggregate.map((p, j) => `${j === 0 ? 'M' : 'L'} ${xOf(p.timestamp).toFixed(1)} ${yOf(p.norm).toFixed(1)}`).join(' ')}
+          fill="none"
+          stroke="var(--text)"
+          strokeWidth={3.4}
+          strokeLinejoin="round"
+          strokeLinecap="round"
+        />
       </svg>
       <div className="chart-legend">
+        <span className="chart-legend-item chart-legend-total">
+          <span className="chart-legend-line" aria-hidden="true" />
+          Total portfolio
+        </span>
         {series.map((s, i) => (
           <span key={`leg-${s.slug}`} className="chart-legend-item">
             <span className="chart-legend-dot" style={{ background: COLORS[i % COLORS.length] }} aria-hidden="true" />

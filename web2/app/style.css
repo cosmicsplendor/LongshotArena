@@ -1624,6 +1624,19 @@ html[data-theme="dark"] .pct-up { color: var(--accent); }
   flex-shrink: 0;
 }
 
+.chart-legend-total {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.chart-legend-line {
+  width: 16px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--text);
+  flex-shrink: 0;
+}
+
 /* ---------- Dashboard overall ---------- */
 
 .dashboard {
