@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import type { CoinSummary, LineupEntry } from '@/lib/types';
+import { MirrorLineup } from '@/components/mirror-lineup';
 
 interface Props {
   lockedAt: number;         // unix ms
@@ -210,6 +211,8 @@ export function PortfolioView({ lockedAt, lineups, coins }: Props) {
           )}
         </div>
       )}
+
+      <MirrorLineup lineups={lineups} coins={coins} fantasyChangeText={totalPct.text} />
     </div>
   );
 }

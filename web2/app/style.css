@@ -1701,6 +1701,338 @@ html[data-theme="dark"] .pbar-dot-up { background: var(--accent); }
   flex-shrink: 0;
 }
 
+/* ---------- Mirror lineup ---------- */
+
+.mirror-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  margin-top: 12px;
+}
+
+.mirror-action {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 5px 6px;
+  border: 1px solid var(--accent-deep);
+  border-radius: var(--radius);
+  background: transparent;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+html[data-theme="dark"] .mirror-action {
+  border-color: var(--accent);
+}
+
+.mirror-main {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0 14px;
+  border: none;
+  border-radius: calc(var(--radius) - 3px);
+  background: transparent;
+  color: var(--accent-deep);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition: background 0.16s ease;
+}
+
+html[data-theme="dark"] .mirror-main {
+  color: var(--accent);
+}
+
+.mirror-main:hover {
+  background: var(--accent-soft);
+}
+
+.mirror-main:focus-visible,
+.mirror-amount-chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.mirror-amounts {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.mirror-amount-chip {
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--border-2);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.mirror-amount-chip:hover {
+  color: var(--text);
+  border-color: var(--accent-deep);
+}
+
+.mirror-amount-chip.active {
+  background: var(--accent-soft);
+  border-color: var(--accent-deep);
+  color: var(--accent-deep);
+}
+
+html[data-theme="dark"] .mirror-amount-chip:hover,
+html[data-theme="dark"] .mirror-amount-chip.active {
+  border-color: var(--accent);
+}
+
+html[data-theme="dark"] .mirror-amount-chip.active {
+  color: var(--accent);
+}
+
+.mirror-note {
+  margin: 0;
+  text-align: center;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+.mirror-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  background: color-mix(in srgb, var(--bg) 68%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.mirror-sheet {
+  width: 100%;
+  max-width: 560px;
+  max-height: 86vh;
+  overflow-y: auto;
+  padding: 8px 20px calc(20px + env(safe-area-inset-bottom));
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-lg);
+  background: var(--panel-solid);
+  box-shadow: var(--shadow);
+  animation: mirrorSheetIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes mirrorSheetIn {
+  from { transform: translateY(24px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.mirror-sheet-handle {
+  width: 36px;
+  height: 4px;
+  margin: 0 auto 12px;
+  border-radius: 999px;
+  background: var(--border-2);
+}
+
+.mirror-sheet-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.mirror-sheet-head h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.mirror-sheet-sub {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.mirror-allocation {
+  display: grid;
+  gap: 2px;
+  max-height: 300px;
+  overflow-y: auto;
+  padding: 4px 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.mirror-alloc-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 2px;
+}
+
+.mirror-coin-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: block;
+  object-fit: cover;
+}
+
+.mirror-coin-icon-fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  font-weight: 700;
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+}
+
+html[data-theme="dark"] .mirror-coin-icon-fallback {
+  color: var(--accent);
+}
+
+.mirror-alloc-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-transform: capitalize;
+}
+
+.mirror-alloc-amount {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.mirror-summary {
+  display: grid;
+  gap: 8px;
+  padding-top: 14px;
+}
+
+.mirror-summary-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.mirror-summary-row strong {
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.mirror-fantasy-line {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  color: var(--text-2);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.mirror-sheet-foot {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.mirror-status {
+  margin: 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+@media (max-width: 640px) {
+  .portfolio {
+    padding-bottom: 104px;
+  }
+
+  .mirror-wrap {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 120;
+    gap: 0;
+    margin-top: 0;
+    padding: 8px 14px calc(8px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border);
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 -18px 40px -30px rgba(0, 0, 0, 0.5);
+  }
+
+  .mirror-action {
+    min-height: 42px;
+    gap: 6px;
+    padding: 4px 5px;
+  }
+
+  .mirror-main {
+    justify-content: flex-start;
+    min-height: 34px;
+    padding: 0 8px;
+    font-size: 13px;
+  }
+
+  .mirror-amount-chip {
+    min-height: 30px;
+    padding: 0 8px;
+    font-size: 11px;
+  }
+
+  .mirror-note {
+    margin-top: 5px;
+    font-size: 10px;
+  }
+
+  .mirror-sheet {
+    padding: 8px 16px calc(16px + env(safe-area-inset-bottom));
+    border-bottom: none;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+
+  .mirror-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mirror-sheet {
+    animation: none;
+  }
+}
+
 /* ---------- Dashboard overall ---------- */
 
 .dashboard {
