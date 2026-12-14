@@ -20,7 +20,7 @@ STEP 1. Login, privy auth, wallet integration, working google & x login demo
 
 STEP 2. Solana Data Endpoints:
 
-    you can access solana data using deployment data:
+    you can access solana data using deployment log:
     Deployment Data:
         Cluster: Solana Devnet
         Program ID: 488uxezA24pJ4ziYEzrN5t1WFVDmUg3kvmJywo2B3hbB
