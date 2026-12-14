@@ -2159,12 +2159,21 @@ html[data-theme="dark"] .mirror-coin-icon-fallback {
 
 .lb-row {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto;
+  grid-template-columns: 44px 36px minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
   padding: 11px 14px;
   border-radius: var(--radius);
   border-bottom: 1px solid var(--border);
+}
+
+.lb-avatar {
+  display: block;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  flex: none;
+  object-fit: cover;
 }
 
 .lb-row:last-child {
@@ -2253,7 +2262,7 @@ html[data-theme="dark"] .lb-row-me .lb-rank {
 
 @media (max-width: 520px) {
   .lb-row {
-    grid-template-columns: 34px minmax(0, 1fr) auto;
+    grid-template-columns: 34px 36px minmax(0, 1fr) auto;
     gap: 10px;
     padding: 10px 10px;
   }

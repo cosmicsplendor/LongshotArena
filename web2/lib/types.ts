@@ -51,6 +51,7 @@ export interface LeaderboardRow {
   username: string;
   value: number;
   isMe: boolean;
+  photoUrl?: string;
 }
 
 /** Marks ranks hidden between the top slice and the viewer's neighbourhood. */

@@ -84,6 +84,24 @@ async function seasonBoard(seasonId: string): Promise<Scored[]> {
   return (rows ?? []).map((row) => ({ username: row.username, value: row.value }));
 }
 
+async function identityForUsername(username: string): Promise<{ photoUrl?: string }> {
+  const cached = await redis.get<{ photoUrl: string | null }>(`identity:${username}`);
+  if (cached) return cached.photoUrl ? { photoUrl: cached.photoUrl } : {};
+
+  try {
+    const did = await redis.get<string>(`username:${username}`);
+    if (!did) return {};
+    const user = await privy.users()._get(did);
+    const twitter = user.linked_accounts.find((account) => account.type === 'twitter_oauth');
+    const photoUrl = twitter && 'profile_picture_url' in twitter ? twitter.profile_picture_url : null;
+    await redis.set(`identity:${username}`, { photoUrl });
+    return photoUrl ? { photoUrl } : {};
+  } catch {
+    await redis.set(`identity:${username}`, { photoUrl: null });
+    return {};
+  }
+}
+
 /** Highest value first; earliest lock breaks ties (settled boards fall back to username). */
 function sortBoard(rows: Scored[]): Scored[] {
   return [...rows].sort((a, b) => {
@@ -147,6 +165,9 @@ export async function GET(req: Request) {
     const useSeasonBoard = type === 'season' && dayOfMonth > 1;
     const rows = useSeasonBoard ? await seasonBoard(season) : await realtimeBoard(dayId);
     const { entries, total, me } = buildEntries(sortBoard(rows), viewer);
+    await Promise.all(entries.map(async (entry) => {
+      if (!('gap' in entry)) Object.assign(entry, await identityForUsername(entry.username));
+    }));
 
     const body: LeaderboardResponse = {
       type,

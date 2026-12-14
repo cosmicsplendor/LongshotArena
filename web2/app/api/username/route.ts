@@ -1,4 +1,4 @@
-import { apiError, redis, requireUser, validUsername } from '@/lib/server';
+import { apiError, privy, redis, requireUser, validUsername } from '@/lib/server';
 export const runtime = 'nodejs';
 export async function POST(req: Request) {
   try {
@@ -12,6 +12,14 @@ export async function POST(req: Request) {
     );
     if (claim === 2) return Response.json({ error: 'Username is immutable.' }, { status: 409 });
     if (claim !== 1) return Response.json({ error: 'Username is taken.' }, { status: 409 });
+    try {
+      const user = await privy.users()._get(did);
+      const twitter = user.linked_accounts.find((account) => account.type === 'twitter_oauth');
+      const photoUrl = twitter && 'profile_picture_url' in twitter ? twitter.profile_picture_url : null;
+      await redis.set(`identity:${username}`, { photoUrl });
+    } catch {
+      await redis.set(`identity:${username}`, { photoUrl: null });
+    }
     return Response.json({ username }, { status: 201 });
   } catch (error) { return apiError(error); }
 }
