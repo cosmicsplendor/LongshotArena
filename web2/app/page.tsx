@@ -86,7 +86,6 @@ function AvatarMenu({ username, photoUrl, userId, onLogout }: {
 
 export default function Home() {
   const { ready, authenticated, user, getAccessToken, logout } = usePrivy();
-  const { login } = useLogin();
   const { wallets } = useSolanaWallets();
   const { createWallet } = useCreateWallet();
   const [username, setUsername] = useState<string | null>(null);
@@ -98,6 +97,18 @@ export default function Home() {
   const [claiming, setClaiming] = useState(false);
   const [signingIn, setSigningIn] = useState<'google' | 'twitter' | null>(null);
   const [seasonDay, setSeasonDay] = useState<string | null>(null);
+  const { login } = useLogin({
+    onComplete: () => setSigningIn(null),
+    onError: (error) => {
+      setSigningIn(null);
+      setStatus({
+        kind: 'error',
+        text: String(error) === 'disallowed_login_method'
+          ? 'X login is not enabled for this Privy app. Enable Twitter/X in the Privy Dashboard Login methods and allowed origins.'
+          : 'Sign in failed. Please try again.',
+      });
+    },
+  });
 
   const handleSeasonDay = useCallback((label: string) => setSeasonDay(label), []);
 
@@ -125,9 +136,7 @@ export default function Home() {
 
   async function signIn(method: 'google' | 'twitter') {
     setSigningIn(method); setStatus(null);
-    try { await login({ loginMethods: [method] }); }
-    catch (error) { setStatus({ kind: 'error', text: error instanceof Error ? error.message : 'Sign in failed.' }); }
-    finally { setSigningIn(null); }
+    login({ loginMethods: [method] });
   }
 
   async function claim(e: React.FormEvent) {
