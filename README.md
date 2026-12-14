@@ -1,235 +1,391 @@
 # Longshot Arena
 
-Longshot Arena is an Anchor/Solana smart contract for daily and monthly prize
-resolution.
+Solana/Anchor program for daily and monthly USDC prizes.
 
-## Prerequisites
+## 1. Prerequisites
 
-Install the Solana CLI, Anchor CLI, Rust, and Cargo. Use a version of the
-toolchain compatible with the files in `Cargo.toml`.
+Install:
 
-Create or import a Solana deployer keypair:
+- Rust and Cargo
+- Solana CLI
+- Anchor CLI
+- `cargo-build-sbf` if it is not installed with the Solana tooling
 
-```bash
-solana-keygen new --outfile ~/.config/solana/id.json
-```
-
-The default deployer wallet is `~/.config/solana/id.json`. This wallet signs
-deployment transactions and pays transaction/rent fees. The wallet private key
-is only held in this local keypair JSON file. Never add the file or its contents
-to source control.
-
-Fund the deployer for the target cluster:
+Check the tools:
 
 ```bash
-solana airdrop 2 "$(solana-keygen pubkey ~/.config/solana/id.json)" --url devnet
+rustc --version
+cargo --version
+solana --version
+anchor --version
 ```
 
-Use an appropriate faucet or funded wallet on mainnet. Check the balance with:
+Set the Solana keypair to use for devnet/mainnet:
 
 ```bash
-solana balance --keypair ~/.config/solana/id.json --url devnet
+solana config set --url devnet
 ```
 
-Solana deployments use keypairs rather than EVM private-key environment
-variables. Pass the deployer keypair path with `--wallet`; no hex private key or
-mnemonic is passed to the contract.
+## 2. Build and test
 
-## Understand the deployed addresses
+From the project root:
 
-Before deployment, four important public addresses are involved:
+```bash
+cd ~/projects/LongshotArena
 
-- **Program ID:** Public key of `target/deploy/longshot_arena-keypair.json`.
-  It is the deployed contract address.
-- **Config PDA:** Derived with seed `config` and the Program ID.
-- **Vault ATA:** The associated USDC token account owned/controlled by the
-  Config PDA.
-- **Payout mint:** The USDC or other SPL Token mint paid to winners.
+anchor build
+anchor test
+```
 
-These are different addresses. The contract cannot transfer arbitrary tokens
-from an ATA belonging to an unrelated authority.
+To build only the program:
 
-## Quick dry run
+```bash
+cargo build-sbf --manifest-path programs/longshot_arena/Cargo.toml
+```
 
-Preview the resolved configuration and derived addresses without deploying or
-sending a transaction:
+The deploy script normally builds automatically:
 
 ```bash
 ./scripts/deploy.sh --dry-run --cluster devnet
 ```
 
-Specify the deployer keypair and important roles explicitly:
+The program keypair is:
+
+```text
+target/deploy/longshot_arena-keypair.json
+```
+
+Keep this file if the Program ID must remain unchanged.
+
+## 3. Devnet deployment
+
+### 3.1 Create a dedicated deployer keypair
+
+Do not use your Phantom private key or seed phrase.
+
+Create a separate Solana CLI keypair:
+
+```bash
+mkdir -p ~/.solana
+solana-keygen new --outfile ~/.solana/longshot-deployer.json
+chmod 600 ~/.solana/longshot-deployer.json
+```
+
+The output contains:
+
+- `pubkey`: the deployer public address
+- `~/.solana/longshot-deployer.json`: the private keypair file
+- A seed phrase: secret recovery data
+
+The keypair file and seed phrase must remain private.
+
+Get the public address:
+
+```bash
+solana-keygen pubkey ~/.solana/longshot-deployer.json
+```
+
+### 3.2 Fund the deployer
+
+Option A: send SOL to the deployer public address from a funded Phantom wallet.
+
+Option B: on devnet:
+
+```bash
+solana airdrop 2 G5ntgCovM1EhEvJE4tc3NtwQFJbXvkfLvi7GqApTjUVv \
+  --url devnet
+```
+
+Replace the example address with the deployer's public key.
+
+Check the balance:
+
+```bash
+solana balance \
+  ~/.solana/longshot-deployer.json \
+  --url devnet
+```
+
+Devnet may rate-limit airdrops. A balance of 1 SOL or more is usually sufficient
+for a test deployment.
+
+### 3.3 Choose the admin and operator
+
+Use your regular Phantom wallet public address only as text:
+
+```text
+--admin <PHANTOM_PUBLIC_ADDRESS>
+--operator <PHANTOM_PUBLIC_ADDRESS>
+```
+
+Do not provide the Phantom private key or seed phrase.
+
+### 3.4 Preview deployment
+
+The devnet USDC mint is used by default:
+
+```text
+4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU
+```
 
 ```bash
 ./scripts/deploy.sh \
   --dry-run \
   --cluster devnet \
-  --wallet ~/.config/solana/id.json \
-  --admin "$(solana-keygen pubkey ~/.config/solana/id.json)" \
-  --operator "$(solana-keygen pubkey ~/.config/solana/id.json)"
+  --rpc-url https://api.devnet.solana.com \
+  --wallet ~/.solana/longshot-deployer.json \
+  --mint 4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU \
+  --admin <PHANTOM_PUBLIC_ADDRESS> \
+  --operator <PHANTOM_PUBLIC_ADDRESS>
 ```
 
-The dry run uses the standard SPL Token program for the vault ATA. The live
-deployer checks the actual payout mint account and derives the ATA using the
-mint's token-program owner.
+The dry run:
 
-## Deploy to devnet
+- Builds the deployer helper
+- Checks that keypair files exist
+- Validates public keys
+- Derives the Config PDA and Vault ATA
+- Does not deploy or create on-chain accounts
 
-Set the wallet, cluster, payout mint, admin, operator, and prize amounts:
+### 3.5 Deploy and initialize
+
+Remove `--dry-run`:
 
 ```bash
 ./scripts/deploy.sh \
   --cluster devnet \
   --rpc-url https://api.devnet.solana.com \
-  --wallet ~/.config/solana/id.json \
-  --admin <ADMIN_PUBKEY> \
-  --operator <OPERATOR_PUBKEY> \
+  --wallet ~/.solana/longshot-deployer.json \
   --mint 4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU \
+  --admin <PHANTOM_PUBLIC_ADDRESS> \
+  --operator <PHANTOM_PUBLIC_ADDRESS> \
   --daily-prize 1000000 \
   --season-prize 10000000
 ```
 
-The devnet USDC mint shown above is the script default, so `--mint` may be
-omitted on devnet. Prize values are in the mint's base units. For a USDC mint
-with 6 decimals, `1000000` means 1 USDC.
+USDC base units are used:
 
-The script:
+```text
+1 USDC = 1,000,000
+10 USDC = 10,000,000
+```
 
-1. Builds the Anchor program unless `--skip-build` is supplied.
-2. Deploys `target/deploy/longshot_arena.so` using the program keypair.
-3. Builds the Rust deployment helper.
-4. Creates/initializes the Config PDA and payout-vault ATA.
-5. Optionally updates the admin, operator, and prize configuration.
-6. Prints the transaction signature, Program ID, Config PDA, Vault ATA, and
-   payout mint.
+Save the printed:
 
-## Deploy to mainnet
+- Transaction signature
+- Program ID
+- Config PDA
+- Vault ATA
+- Payout mint
+
+The Config PDA controls the vault. The vault is an ATA, not the Config PDA
+itself.
+
+## 4. Mainnet deployment
+
+Mainnet deployment requires real SOL and the deployer must be properly secured.
+Mainnet USDC is:
+
+```text
+EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v
+```
+
+Use a dedicated deployer keypair and a hardware-wallet or multisig admin where
+possible.
+
+### 4.1 Configure mainnet
+
+```bash
+solana config set --url mainnet-beta
+```
+
+Verify the deployer's address and balance:
+
+```bash
+solana-keygen pubkey ~/.solana/longshot-deployer.json
+solana balance ~/.solana/longshot-deployer.json --url mainnet-beta
+```
+
+### 4.2 Preview mainnet deployment
+
+```bash
+./scripts/deploy.sh \
+  --dry-run \
+  --cluster mainnet-beta \
+  --wallet ~/.solana/longshot-deployer.json \
+  --mint EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v \
+  --admin <ADMIN_PUBLIC_ADDRESS> \
+  --operator <OPERATOR_PUBLIC_ADDRESS>
+```
+
+### 4.3 Deploy and initialize
 
 ```bash
 ./scripts/deploy.sh \
   --cluster mainnet-beta \
-  --wallet ~/.config/solana/id.json \
-  --admin <ADMIN_PUBKEY> \
-  --operator <OPERATOR_PUBKEY> \
-  --daily-prize <DAILY_PRIZE_BASE_UNITS> \
-  --season-prize <SEASON_PRIZE_BASE_UNITS>
+  --rpc-url https://api.mainnet-beta.solana.com \
+  --wallet ~/.solana/longshot-deployer.json \
+  --mint EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v \
+  --admin <ADMIN_PUBLIC_ADDRESS> \
+  --operator <OPERATOR_PUBLIC_ADDRESS> \
+  --daily-prize 1000000 \
+  --season-prize 10000000
 ```
 
-Mainnet uses the canonical USDC mint
-`EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v` by default.
+Before deployment, verify:
 
-Before mainnet deployment, verify this value and the program ID. The deployer
-wallet must have enough SOL for program deployment, transaction fees, and
-account rent.
+- The public USDC mint is correct
+- The Program ID is intentional
+- The admin public key is correct
+- The operator public key is correct
+- Enough SOL is in the deployer
 
-## Deploy to a custom cluster or local validator
+## 5. Localnet deployment
 
-For a custom RPC cluster:
-
-```bash
-./scripts/deploy.sh \
-  --rpc-url <RPC_URL> \
-  --wallet ~/.config/solana/id.json \
-  --mint <PAYOUT_MINT_PUBKEY>
-```
-
-For localnet, the payout mint is mandatory:
+Localnet requires an explicit payout mint:
 
 ```bash
 solana-test-validator
 
 ./scripts/deploy.sh \
   --cluster localnet \
-  --wallet ~/.config/solana/id.json \
-  --mint <LOCAL_PAYOUT_MINT_PUBKEY>
+  --wallet ~/.solana/longshot-deployer.json \
+  --mint <LOCAL_PAYOUT_MINT>
 ```
 
-The program keypair controls the deployment address. To keep the same Program
-ID across clusters, use the existing
-`target/deploy/longshot_arena-keypair.json`. Replacing or changing this file
-changes the contract address.
+## 6. Initialize an already deployed program
 
-## Initialize or re-run initialization only
-
-The normal script deploys and initializes. To skip build and program deployment
-and run only the initialization step:
+To skip build and program deployment and initialize only:
 
 ```bash
 ./scripts/deploy.sh \
   --init-only \
   --cluster devnet \
-  --wallet ~/.config/solana/id.json \
-  --admin <ADMIN_PUBKEY> \
-  --operator <OPERATOR_PUBKEY> \
-  --mint 4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU
+  --wallet ~/.solana/longshot-deployer.json \
+  --mint 4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU \
+  --admin <PHANTOM_PUBLIC_ADDRESS> \
+  --operator <PHANTOM_PUBLIC_ADDRESS>
 ```
 
-If the Config PDA already exists, the deployment helper prints its current
-values and exits without modifying it.
+If the Config PDA exists, the deployer reports the existing configuration and
+does not overwrite it.
 
-## Configuration options
+## 7. Fund the vault
 
-| Option / environment variable | Meaning |
-| --- | --- |
-| `--wallet` / `WALLET` | Deployer keypair JSON path. Default: `~/.config/solana/id.json` |
-| `--cluster` / `CLUSTER` | `devnet`, `mainnet-beta`, or `localnet` |
-| `--rpc-url` / `RPC_URL` | RPC endpoint |
-| `--admin` / `ADMIN_ADDRESS` | Admin public key; no private key is required |
-| `--operator` / `OPERATOR_ADDRESS` | Operator public key; defaults to the admin |
-| `--mint` / `PAYOUT_MINT` | Payout SPL Token mint public key |
-| `--daily-prize` / `DAILY_PRIZE` | Daily prize in mint base units |
-| `--season-prize` / `SEASON_PRIZE` | Monthly prize in mint base units |
-| `--genesis` / `GENESIS_TIMESTAMP` | Optional Unix timestamp; defaults to on-chain deployment time |
-| `--program-keypair` / `PROGRAM_KEYPAIR` | Program keypair path |
-| `--skip-build` | Skip `anchor build` |
-| `--init-only` | Skip program deployment |
-| `--dry-run` | Print resolved addresses/configuration only |
+Send USDC to the printed Vault ATA. Do not send USDC directly to the Program
+ID or Config PDA.
 
-Environment variables may be used instead of CLI flags. CLI flags take
-precedence.
-
-Example:
-
-```bash
-CLUSTER=devnet \
-WALLET="$HOME/.config/solana/id.json" \
-ADMIN_ADDRESS="<ADMIN_PUBKEY>" \
-OPERATOR_ADDRESS="<OPERATOR_PUBKEY>" \
-DAILY_PRIZE=1000000 \
-SEASON_PRIZE=10000000 \
-./scripts/deploy.sh
-```
-
-## Fund the vault
-
-After initialization, transfer or mint USDC into the printed **Vault ATA**. The
-vault account must be funded before prize resolution can pay winners.
-
-The vault authority is the Config PDA, not the deployer. Do not send USDC to
-the Config PDA itself or to the winner address; USDC must be held in the
-mint-specific Vault ATA.
-
-If a winner does not have a USDC token account, the contract creates its
-canonical USDC ATA when a direct payout is made. Resolution can also defer a
-payout and leave it pending for a later permissionless `pay_pending_*`
-instruction.
-
-## Verify deployment
-
-Check the Program account:
-
-```bash
-solana account <PROGRAM_ID> --url devnet
-```
-
-Check the Vault ATA:
+On devnet, mint or transfer test USDC according to the mint owner. Verification:
 
 ```bash
 spl-token account-info <VAULT_ATA> --url devnet
 ```
 
-Check the vault balance:
+To check the vault balance:
 
 ```bash
-spl-token balance <PAYOUT_MINT> --owner <CONFIG_PDA> --url devnet
+spl-token balance \
+  4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU \
+  --owner <CONFIG_PDA> \
+  --url devnet
 ```
+
+USDC normally has 6 decimals. The contract stores prizes in base units.
+
+## 8. Update configuration as admin
+
+The contract supports:
+
+- `update_admin_config`
+- `update_operator`
+- `set_payout_mint`
+
+Only the on-chain admin can call `update_admin_config`. A browser admin wallet
+must sign the update transaction. Do not export its private key merely to use
+the terminal.
+
+### Updating a prize in the web UI
+
+The web app currently has no admin update page. For a production UI:
+
+1. Connect a wallet that equals the on-chain admin.
+2. Build an Anchor `update_admin_config` transaction.
+3. Pass the new daily/monthly prizes in mint base units.
+4. Request a signature from the connected wallet.
+5. Submit and confirm the transaction.
+
+The Anchor instruction fields are:
+
+```rust
+new_admin: Option<Pubkey>
+new_operator: Option<Pubkey>
+daily_prize: Option<u64>
+season_prize: Option<u64>
+```
+
+Pass `null` for fields that should not change, and an integer for fields that
+should change.
+
+Example desired values:
+
+```text
+Daily prize: 2 USDC = 2,000,000 base units
+Monthly prize: 20 USDC = 20,000,000 base units
+```
+
+The UI must refuse updates unless the connected wallet equals `Config.admin`.
+
+### Updating from a terminal
+
+The current deployment helper does not implement post-deployment updates.
+Running `./scripts/deploy.sh` again is not a way to change prize values:
+
+- With no existing Config, it initializes it.
+- With an existing Config, it prints the current configuration and exits.
+
+To update from the terminal, add a signed update command to
+`scripts/deployer/src/main.rs`, or use an Anchor client or custom UI. The
+command must use a keypair matching `Config.admin` and submit
+`update_admin_config`.
+
+Do not use the deployment keypair unless it is also the on-chain admin.
+The deployment keypair and admin wallet are separate roles.
+
+## 9. Change payout mint
+
+Changing the payout mint is an admin operation. The contract prevents it while
+pending prizes are unpaid.
+
+Before changing it:
+
+1. Pay or otherwise clear all pending prizes.
+2. Ensure the new mint is initialized.
+3. Initialize a vault for the new mint through `set_payout_mint`.
+4. Fund the new vault with the new token.
+
+The existing deployer helper does not expose a post-deployment
+`set_payout_mint` command.
+
+## 10. Address reference
+
+Keep these values separate:
+
+```text
+Program ID:  deployed contract public key
+Config PDA:   derived PDA with seed "config"
+Vault ATA:    associated token account for Config PDA + payout mint
+Payout mint:  USDC mint public key
+Admin:        public wallet allowed to update configuration
+Operator:     public wallet allowed to resolve rounds
+Deployer:     keypair that signs deployment and account creation
+```
+
+Example devnet values:
+
+```text
+Program ID: 488uxezA24pJ4ziYEzrN5t1WFVDmUg3kvmJywo2B3hbB
+USDC mint: 4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU
+```
+
+Do not publish private keypair JSON or seed phrases. Store mainnet admin,
+deployer, and operator credentials separately.
