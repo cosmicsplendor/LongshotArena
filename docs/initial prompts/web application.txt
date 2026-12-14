@@ -1,0 +1,19 @@
+The project is called longshot arena and overall, it lets anyone pick a daily lineup of 6 crypto assets. Each user is handed fixed nominal virtual dollar amount, the exact amount doesn't matter the ratio and distribution does. The virtual dollar is just a number and doesn't need to be stored in blockchain, it might just as equally be 100 as 1k. The thing to optimize for, from users perspective, is the final value of their asset. The price of the asset at the moment of entry/lock is recorded off chain which can be verified agains coingecko's archives, so on equal allocation basis whatever number of particular token user gets is based on price at the time, final price is calculated from final table at the time of resolution. The blockchain doesn't know or care about these price parameters, it trusts the operator submitting final resolution to be truthful, and accepts merkel root as untamperable proof of the locked in result. 
+
+keeping the specs clear and concise on purpose.
+
+Prereqs:
+    Coingecko Data API MCP: https://mcp.api.coingecko.com/mcp
+    Coingecko Docs MCP: https://docs.coingecko.com/mcp
+
+STEP 1. Login, privy auth, wallet integration, working google & x login demo
+    WorkingDirectory: create a new web2 folder on the root and work there
+    Build step 1 of a Next.js (App Router, TypeScript) app: auth, usernames, and a signing demo. Solana. Minimal only, no extra features.
+
+    Auth. Privy only: `@privy-io/react-auth` on the client, `@privy-io/node` on the server. Login methods are Google and X; no wallet login. The Privy access token is the JWT. The SPA sends it as `Authorization: Bearer`, with no cookies and no custom sessions. The server verifies it in a Node-runtime helper `requireUser(req)` (signature, expiry, app id, offline via `PRIVY_VERIFICATION_KEY`) and returns the Privy DID or throws 401. Docs index: https://docs.privy.io/llms.txt. Check current API and package names there before coding; don't guess.
+
+    Storage and usernames. Upstash Redis via `@upstash/redis` `Redis.fromEnv()`. Configuration is env vars only: `NEXT_PUBLIC_PRIVY_APP_ID`, `PRIVY_APP_SECRET`, `PRIVY_VERIFICATION_KEY`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`. Commit a `.env.example`. The username is the primary key. After login, if the DID has no username, the UI shows a claim form (3–20 chars, `[a-z0-9_]`, lowercased). `POST /api/username` claims it atomically with `SET NX` on `username:{name}` → DID, then writes `did:{did}` → username. Return 409 if taken. Usernames are immutable. `GET /api/me` returns `{username}` or 404 if unclaimed. All future app data is keyed by username, never by wallet address.
+
+    Wallets (optional, never gating). Turn off embedded wallet auto-creation. Always show two buttons: "Create a wallet" (Privy embedded Solana) and "Use Phantom" (link an external wallet). A user may use either, both, or neither, and one never blocks the other or the app.
+
+    Demo page `/demo`. List the user's wallets (embedded and external) with a Sign button on each. Flow: `GET /api/demo/nonce` (random, stored in Redis with a 5 min TTL, single-use). The client signs `demo:{username}:{nonce}` with the chosen wallet, then calls `POST /api/demo/verify {address, signature}`. The server verifies the ed25519 signature (tweetnacl), confirms the address is linked to this DID via Privy's server API (never trust the body), burns the nonce, and returns `{ok:true, username, address}`. Identity is the username; the key only proves control.
