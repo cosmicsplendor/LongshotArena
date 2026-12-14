@@ -1,10 +1,7 @@
 'use client';
 import { PrivyProvider } from '@privy-io/react-auth';
-import { toSolanaWalletConnectors } from '@privy-io/react-auth/solana';
 import { createSolanaRpc, createSolanaRpcSubscriptions } from '@solana/kit';
 import type { ReactNode } from 'react';
-
-const solanaConnectors = toSolanaWalletConnectors();
 
 const solanaRpcs = {
   'solana:devnet': {
@@ -22,9 +19,8 @@ export function Providers({ children }: { children: ReactNode }) {
       appId={appId}
       config={{
         loginMethods: ['google', 'twitter'],
-        appearance: { walletChainType: 'solana-only', walletList: ['phantom'] },
+        appearance: { walletChainType: 'solana-only' },
         embeddedWallets: { solana: { createOnLogin: 'off' } },
-        externalWallets: { solana: { connectors: solanaConnectors } },
         solana: { rpcs: solanaRpcs },
       }}
     >
