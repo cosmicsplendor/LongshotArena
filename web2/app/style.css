@@ -680,6 +680,30 @@ html[data-theme="dark"] .ls-guide {
   flex-wrap: wrap;
 }
 
+.season-head {
+  display: flex;
+  align-items: baseline;
+  gap: 22px;
+  flex-wrap: wrap;
+}
+
+.leaderboard-link {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 0.16s ease;
+}
+
+.leaderboard-link:hover {
+  color: var(--accent-deep);
+}
+
+html[data-theme="dark"] .leaderboard-link:hover {
+  color: var(--accent);
+}
+
 .grow {
   flex: 1;
   min-width: 0;
@@ -1649,18 +1673,46 @@ html[data-theme="dark"] .pbar-dot-up { background: var(--accent); }
 
 /* ---------- Chart ---------- */
 
+.portfolio-view-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.portfolio-bars-content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
 .portfolio-chart-area {
+  display: flex;
+  flex-direction: column;
   min-height: 100px;
 }
 
+.portfolio-chart-area > .tab-empty {
+  flex: 1;
+}
+
 .chart-wrap {
+  flex: 1;
+  min-height: 0;
   width: 100%;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
+}
+
+.chart-box {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
 }
 
 .chart-svg {
   width: 100%;
-  height: auto;
+  height: 100%;
   display: block;
   overflow: visible;
 }
@@ -1708,7 +1760,7 @@ html[data-theme="dark"] .pbar-dot-up { background: var(--accent); }
   flex-direction: column;
   gap: 8px;
   width: 100%;
-  margin-top: 12px;
+  margin-top: 24px;
 }
 
 .mirror-action {
@@ -1732,6 +1784,7 @@ html[data-theme="dark"] .mirror-action {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 8px;
   min-height: 38px;
   padding: 0 14px;
   border: none;
@@ -1752,6 +1805,12 @@ html[data-theme="dark"] .mirror-main {
 
 .mirror-main:hover {
   background: var(--accent-soft);
+}
+
+.mirror-btn-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
 }
 
 .mirror-main:focus-visible,
@@ -1972,17 +2031,21 @@ html[data-theme="dark"] .mirror-coin-icon-fallback {
 
 @media (max-width: 640px) {
   .portfolio {
-    padding-bottom: 104px;
+    padding-bottom: 0;
+  }
+
+  .foot {
+    padding-bottom: calc(72px + env(safe-area-inset-bottom));
   }
 
   .mirror-wrap {
-    position: fixed;
-    left: 0;
-    right: 0;
+    position: sticky;
     bottom: 0;
     z-index: 120;
     gap: 0;
-    margin-top: 0;
+    width: 100vw;
+    margin-top: 12px;
+    margin-left: calc(50% - 50vw);
     padding: 8px 14px calc(8px + env(safe-area-inset-bottom));
     border-top: 1px solid var(--border);
     background: color-mix(in srgb, var(--bg) 92%, transparent);
@@ -1999,14 +2062,15 @@ html[data-theme="dark"] .mirror-coin-icon-fallback {
 
   .mirror-main {
     justify-content: flex-start;
+    gap: 6px;
     min-height: 34px;
-    padding: 0 8px;
-    font-size: 13px;
+    padding: 0 6px;
+    font-size: 12px;
   }
 
   .mirror-amount-chip {
     min-height: 30px;
-    padding: 0 8px;
+    padding: 0 7px;
     font-size: 11px;
   }
 

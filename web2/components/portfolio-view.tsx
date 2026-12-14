@@ -14,7 +14,7 @@ function CoinIcon({ coin, slug }: { coin?: CoinSummary; slug: string }) {
   useEffect(() => { setFailed(false); }, [coin?.image]);
   const fallback = (coin?.symbol ?? slug.split('-')[0]).slice(0, 3).toUpperCase();
   if (coin?.image && !failed) {
-    return <img src={coin.image} alt="" width={24} height={24} className="pbar-icon" onError={() => setFailed(true)} />;
+    return <img src={coin.image} alt="" width={24} height={24} referrerPolicy="no-referrer" className="pbar-icon" onError={() => setFailed(true)} />;
   }
   return <span className="pbar-icon pbar-icon-fallback" aria-hidden="true">{fallback}</span>;
 }
@@ -54,6 +54,8 @@ export function PortfolioView({ lockedAt, lineups, coins }: Props) {
   const [chartLoading, setChartLoading] = useState(false);
   const trackRef = useRef<HTMLDivElement>(null);
   const [trackWidth, setTrackWidth] = useState(0);
+  const barsContentRef = useRef<HTMLDivElement>(null);
+  const [panelMinHeight, setPanelMinHeight] = useState(0);
   const hasLivePrices = lineups.some((e) => prices[e.slug] !== undefined);
 
   // Fetch current prices for all 6 slugs.
@@ -103,6 +105,17 @@ export function PortfolioView({ lockedAt, lineups, coins }: Props) {
     return () => ro.disconnect();
   }, [view, hasLivePrices, lineups.length]);
 
+  useEffect(() => {
+    if (view !== 'bars') return;
+    const el = barsContentRef.current;
+    if (!el) return;
+    const measure = () => setPanelMinHeight(Math.round(el.getBoundingClientRect().height));
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [view, hasLivePrices, lineups.length]);
+
   const portfolio = calcPortfolio(lineups, prices);
   const totalValue = portfolio.reduce((sum, e) => sum + e.currentValue, 0);
   const totalChangePct = ((totalValue - VIRTUAL_TOTAL) / VIRTUAL_TOTAL) * 100;
@@ -141,76 +154,81 @@ export function PortfolioView({ lockedAt, lineups, coins }: Props) {
         </div>
       </div>
 
-      {view === 'bars' && (
-        <>
-          <div className="portfolio-bars">
-            {hasLivePrices ? (
-              <>
-                {sorted.map((entry, i) => {
-                  const coin = coins?.[entry.slug];
-                  const info = pctInfo(entry.changePct);
-                  const barWidth = (Math.abs(entry.changePct) / scaleMaxPct) * 50;
-                  const isNegative = entry.changePct < 0;
-                  const pxWidth = trackWidth > 0 ? trackWidth * (barWidth / 100) : Infinity;
-                  const showDot = info.tone === 'flat' || pxWidth < 3;
-                  const dotLeft = info.tone === 'flat'
-                    ? 50
-                    : 50 + (isNegative ? -barWidth : barWidth);
-                  return (
-                    <div key={entry.slug} className="pbar-row">
-                      <span className="pbar-rank">#{i + 1}</span>
-                      <span className="pbar-coin">
-                        <CoinIcon coin={coin} slug={entry.slug} />
-                        <span className="pbar-name">{coin?.name ?? entry.slug.replace(/-/g, ' ')}</span>
-                      </span>
-                      <div className="pbar-track" ref={i === 0 ? trackRef : undefined}>
-                        <span className="pbar-zero" aria-hidden="true" />
-                        {showDot ? (
-                          <span
-                            className={`pbar-dot pbar-dot-${info.tone}`}
-                            style={{ left: `${dotLeft}%` }}
-                            aria-hidden="true"
-                          />
-                        ) : (
-                          <div
-                            className={`pbar-fill ${info.tone === 'up' ? 'pbar-up' : 'pbar-down'}`}
-                            style={isNegative ? { right: '50%', width: `${barWidth}%` } : { left: '50%', width: `${barWidth}%` }}
-                          />
-                        )}
+      <div className="portfolio-view-panel">
+        {view === 'bars' && (
+          <div className="portfolio-bars-content" ref={barsContentRef}>
+            <div className="portfolio-bars">
+              {hasLivePrices ? (
+                <>
+                  {sorted.map((entry, i) => {
+                    const coin = coins?.[entry.slug];
+                    const info = pctInfo(entry.changePct);
+                    const barWidth = (Math.abs(entry.changePct) / scaleMaxPct) * 50;
+                    const isNegative = entry.changePct < 0;
+                    const pxWidth = trackWidth > 0 ? trackWidth * (barWidth / 100) : Infinity;
+                    const showDot = info.tone === 'flat' || pxWidth < 3;
+                    const dotLeft = info.tone === 'flat'
+                      ? 50
+                      : 50 + (isNegative ? -barWidth : barWidth);
+                    return (
+                      <div key={entry.slug} className="pbar-row">
+                        <span className="pbar-rank">#{i + 1}</span>
+                        <span className="pbar-coin">
+                          <CoinIcon coin={coin} slug={entry.slug} />
+                          <span className="pbar-name">{coin?.name ?? entry.slug.replace(/-/g, ' ')}</span>
+                        </span>
+                        <div className="pbar-track" ref={i === 0 ? trackRef : undefined}>
+                          <span className="pbar-zero" aria-hidden="true" />
+                          {showDot ? (
+                            <span
+                              className={`pbar-dot pbar-dot-${info.tone}`}
+                              style={{ left: `${dotLeft}%` }}
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <div
+                              className={`pbar-fill ${info.tone === 'up' ? 'pbar-up' : 'pbar-down'}`}
+                              style={isNegative ? { right: '50%', width: `${barWidth}%` } : { left: '50%', width: `${barWidth}%` }}
+                            />
+                          )}
+                        </div>
+                        <span className="pbar-value">${entry.currentValue.toFixed(2)}</span>
+                        <span className={`pct pbar-pct pct-${info.tone}`}>{info.text}</span>
                       </div>
-                      <span className="pbar-value">${entry.currentValue.toFixed(2)}</span>
-                      <span className={`pct pbar-pct pct-${info.tone}`}>{info.text}</span>
+                    );
+                  })}
+                  <div className="pbar-scale-row" aria-hidden="true">
+                    <span className="pbar-rank" />
+                    <span className="pbar-coin" />
+                    <div className="pbar-scale">
+                      <span>-{scaleLabel}%</span>
+                      <span>Lock price</span>
+                      <span>+{scaleLabel}%</span>
                     </div>
-                  );
-                })}
-                <div className="pbar-scale-row" aria-hidden="true">
-                  <span className="pbar-rank" />
-                  <span className="pbar-coin" />
-                  <div className="pbar-scale">
-                    <span>-{scaleLabel}%</span>
-                    <span>Lock price</span>
-                    <span>+{scaleLabel}%</span>
+                    <span className="pbar-value" />
+                    <span className="pbar-pct" />
                   </div>
-                  <span className="pbar-value" />
-                  <span className="pbar-pct" />
-                </div>
-              </>
-            ) : (
-              <div className="pbar-empty" role="status">Waiting for the first price update</div>
+                </>
+              ) : (
+                <div className="pbar-empty" role="status">Waiting for the first price update</div>
+              )}
+            </div>
+            <p className="hint portfolio-caption">Bars show each coin&apos;s change since you locked.</p>
+          </div>
+        )}
+
+        {view === 'chart' && (
+          <div
+            className="portfolio-chart-area"
+            style={panelMinHeight ? { height: panelMinHeight } : undefined}
+          >
+            {chartLoading && <div className="tab-empty"><span className="spinner" aria-hidden="true" /></div>}
+            {!chartLoading && chartData && (
+              <ChartCanvas lockedAt={lockedAt} data={chartData} lineups={lineups} prices={prices} coins={coins} />
             )}
           </div>
-          <p className="hint portfolio-caption">Bars show each coin&apos;s change since you locked.</p>
-        </>
-      )}
-
-      {view === 'chart' && (
-        <div className="portfolio-chart-area">
-          {chartLoading && <div className="tab-empty"><span className="spinner" aria-hidden="true" /></div>}
-          {!chartLoading && chartData && (
-            <ChartCanvas lockedAt={lockedAt} data={chartData} lineups={lineups} prices={prices} coins={coins} />
-          )}
-        </div>
-      )}
+        )}
+      </div>
 
       <MirrorLineup lineups={lineups} coins={coins} fantasyChangeText={totalPct.text} />
     </div>
@@ -228,6 +246,22 @@ function ChartCanvas({ lockedAt, data, lineups, prices, coins }: {
   prices: PriceMap;
   coins?: Record<string, CoinSummary>;
 }) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [boxSize, setBoxSize] = useState({ width: 0, height: 0 });
+
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    const measure = () => {
+      const r = el.getBoundingClientRect();
+      setBoxSize({ width: Math.round(r.width), height: Math.round(r.height) });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   const now = Date.now();
   const elapsedMs = now - lockedAt;
 
@@ -247,7 +281,9 @@ function ChartCanvas({ lockedAt, data, lineups, prices, coins }: {
     return <p className="hint tab-empty">Not enough data yet — check back later.</p>;
   }
 
-  const W = 600, H = 220, PADL = 48, PADR = 10, PADT = 10, PADB = 24;
+  const W = boxSize.width || 600;
+  const H = boxSize.height || 220;
+  const PADL = 48, PADR = 10, PADT = 10, PADB = 24;
   const tMin = lockedAt;
   const tMax = now;
 
@@ -304,7 +340,8 @@ function ChartCanvas({ lockedAt, data, lineups, prices, coins }: {
 
   return (
     <div className="chart-wrap">
-      <svg viewBox={`0 0 ${W} ${H}`} className="chart-svg" role="img" aria-label="Portfolio performance chart">
+      <div className="chart-box" ref={boxRef}>
+        <svg viewBox={`0 0 ${W} ${H}`} className="chart-svg" role="img" aria-label="Portfolio performance chart">
         {/* Horizontal grid + percent labels */}
         {yTickVals.map((v) => {
           const isZero = Math.abs(v) < 1e-9;
@@ -361,7 +398,8 @@ function ChartCanvas({ lockedAt, data, lineups, prices, coins }: {
           strokeLinejoin="round"
           strokeLinecap="round"
         />
-      </svg>
+        </svg>
+      </div>
       <div className="chart-legend">
         <span className="chart-legend-item chart-legend-total">
           <span className="chart-legend-line" aria-hidden="true" />

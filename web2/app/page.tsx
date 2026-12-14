@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLogin, usePrivy } from '@privy-io/react-auth';
 import { useSolanaWallets, useCreateWallet } from '@privy-io/react-auth/solana';
@@ -207,7 +208,10 @@ export default function Home() {
     return (
       <div className="stack" style={{ gap: 24 }}>
         <div className="row-between">
-          <h2 style={{ margin: 0, fontSize: 'clamp(18px,2.5vw,24px)', textTransform: "uppercase", color: "#0FD283" }}>{seasonDay ?? ''}</h2>
+          <div className="season-head">
+            <h2 style={{ margin: 0, fontSize: 'clamp(18px,2.5vw,24px)', textTransform: "uppercase", color: "#0FD283" }}>{seasonDay ?? ''}</h2>
+            <Link href="/leaderboard" className="leaderboard-link">Leaderboard →</Link>
+          </div>
           <AvatarMenu username={username} photoUrl={photoUrl} userId={userId} onLogout={() => void logout()} />
         </div>
         <PickerView token={accessToken} wallet={wallet} onSeasonDay={handleSeasonDay} />

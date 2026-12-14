@@ -19,7 +19,7 @@ function MirrorCoinIcon({ coin, slug }: { coin?: CoinSummary; slug: string }) {
   useEffect(() => { setFailed(false); }, [coin?.image]);
   const fallback = (coin?.symbol ?? slug.split('-')[0]).slice(0, 3).toUpperCase();
   if (coin?.image && !failed) {
-    return <img src={coin.image} alt="" width={28} height={28} className="mirror-coin-icon" onError={() => setFailed(true)} />;
+    return <img src={coin.image} alt="" width={28} height={28} referrerPolicy="no-referrer" className="mirror-coin-icon" onError={() => setFailed(true)} />;
   }
   return <span className="mirror-coin-icon mirror-coin-icon-fallback" aria-hidden="true">{fallback}</span>;
 }
@@ -39,8 +39,8 @@ export function MirrorLineup({ lineups, coins, fantasyChangeText }: Props) {
   }, [open]);
 
   const share = lineups.length > 0 ? amount / lineups.length : 0;
-  const feeLow = amount * 0.01;
-  const feeHigh = amount * 0.02;
+  const feeLow = amount * 0.005;
+  const feeHigh = amount * 0.01;
   const money = (n: number) => `$${n.toFixed(2)}`;
 
   function chooseAmount(next: Amount) {
@@ -58,7 +58,11 @@ export function MirrorLineup({ lineups, coins, fantasyChangeText }: Props) {
       <div className="mirror-wrap">
         <div className="mirror-action">
           <button type="button" className="mirror-main" onClick={openSheet}>
-            Mirror this lineup · ${amount}
+            <svg className="mirror-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="8" y="8" width="12" height="12" rx="2" />
+              <path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3" />
+            </svg>
+            <span>Mirror this lineup · ${amount}</span>
           </button>
           <div className="mirror-amounts" role="group" aria-label="Mirror amount">
             {AMOUNTS.map((value) => (
@@ -114,7 +118,7 @@ export function MirrorLineup({ lineups, coins, fantasyChangeText }: Props) {
                 <strong>{money(amount)}</strong>
               </div>
               <div className="mirror-summary-row">
-                <span>Est. round-trip cost</span>
+                <span>Est. swap cost</span>
                 <span>~{money(feeLow)}–{money(feeHigh)}</span>
               </div>
             </div>
