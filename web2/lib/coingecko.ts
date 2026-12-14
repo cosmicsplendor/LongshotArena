@@ -84,16 +84,37 @@ export async function getTrendingCoins(limit = 12): Promise<CoinSummary[]> {
 }
 
 // Top gainers and losers over 24h.
+// This endpoint returns a compact shape (`usd`, `usd_24h_change`, `usd_24h_vol`),
+// so normalize it to `CoinSummary` like the markets endpoint.
 export async function getTopGainersLosers(limit = 10): Promise<{ gainers: CoinSummary[]; losers: CoinSummary[] }> {
-  type Resp = { top_gainers: CoinSummary[]; top_losers: CoinSummary[] };
+  type RawCoin = {
+    id: string;
+    symbol: string;
+    name: string;
+    image: string;
+    usd?: number | null;
+    usd_24h_vol?: number | null;
+    usd_24h_change?: number | null;
+  };
+  type Resp = { top_gainers?: RawCoin[]; top_losers?: RawCoin[] };
   const data = await cgFetch<Resp>(
     '/coins/top_gainers_losers',
     { vs_currency: 'usd', duration: '24h', top_coins: '300' },
     MARKETS_TTL,
   );
+  const normalize = (coin: RawCoin): CoinSummary => ({
+    id: coin.id,
+    symbol: coin.symbol,
+    name: coin.name,
+    image: coin.image,
+    current_price: coin.usd ?? 0,
+    price_change_percentage_24h: coin.usd_24h_change ?? 0,
+    market_cap: 0,
+    total_volume: coin.usd_24h_vol ?? 0,
+  });
   return {
-    gainers: (data.top_gainers ?? []).slice(0, limit),
-    losers: (data.top_losers ?? []).slice(0, limit),
+    gainers: (data.top_gainers ?? []).slice(0, limit).map(normalize),
+    losers: (data.top_losers ?? []).slice(0, limit).map(normalize),
   };
 }
 

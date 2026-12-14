@@ -17,6 +17,14 @@ function formatPrice(value: number): string {
   return value.toFixed(decimals);
 }
 
+function formatVolume(value: number): string {
+  if (!Number.isFinite(value) || value <= 0) return '—';
+  if (value >= 1e9) return `${(value / 1e9).toFixed(2)}B`;
+  if (value >= 1e6) return `${(value / 1e6).toFixed(1)}M`;
+  if (value >= 1e3) return `${(value / 1e3).toFixed(1)}K`;
+  return value.toFixed(0);
+}
+
 function CoinRow({ coin, disabled, expanded, onExpand, onPick }: {
   coin: CoinSummary;
   disabled: boolean;
@@ -38,12 +46,15 @@ function CoinRow({ coin, disabled, expanded, onExpand, onPick }: {
           <span className={`pct ${pct >= 0 ? 'pct-up' : 'pct-down'}`}>
             {pct >= 0 ? '+' : ''}{pct.toFixed(2)}%
           </span>
+          <span className="coin-vol">${formatVolume(coin.total_volume)} vol</span>
         </span>
       </button>
       {expanded && (
         <div className="coin-detail">
           <div className="coin-stats">
-            <span className="coin-stat"><span className="coin-stat-label">Market cap</span>${(coin.market_cap / 1e6).toFixed(1)}M</span>
+            {coin.market_cap > 0 && (
+              <span className="coin-stat"><span className="coin-stat-label">Market cap</span>${(coin.market_cap / 1e6).toFixed(1)}M</span>
+            )}
             <span className="coin-stat"><span className="coin-stat-label">24h vol</span>${(coin.total_volume / 1e6).toFixed(1)}M</span>
             {Number.isFinite(coin.price_change_percentage_24h) && (
               <span className="coin-stat">
