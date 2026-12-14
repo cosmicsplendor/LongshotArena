@@ -17,3 +17,93 @@ STEP 1. Login, privy auth, wallet integration, working google & x login demo
     Wallets (optional, never gating). Turn off embedded wallet auto-creation. Always show two buttons: "Create a wallet" (Privy embedded Solana) and "Use Phantom" (link an external wallet). A user may use either, both, or neither, and one never blocks the other or the app.
 
     Demo page `/demo`. List the user's wallets (embedded and external) with a Sign button on each. Flow: `GET /api/demo/nonce` (random, stored in Redis with a 5 min TTL, single-use). The client signs `demo:{username}:{nonce}` with the chosen wallet, then calls `POST /api/demo/verify {address, signature}`. The server verifies the ed25519 signature (tweetnacl), confirms the address is linked to this DID via Privy's server API (never trust the body), burns the nonce, and returns `{ok:true, username, address}`. Identity is the username; the key only proves control.
+
+STEP 2. Solana Data Endpoints:
+
+    you can access solana data using deployment data:
+    Deployment Data:
+        Cluster: Solana Devnet
+        Program ID: 488uxezA24pJ4ziYEzrN5t1WFVDmUg3kvmJywo2B3hbB
+        Config PDA: 3C5eeKRvasE28KtxraQMvYLcS4uvQRkqtJrsdW1evuhQ
+        Payout mint: 4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU
+        Vault ATA: BrRuo7YaWYj5jeF6mztbDSydZNNayv9fVmprkCbkVvSM
+        Admin: A3MJe1fhyWyJm9qRJqaTbRbEtYKixdyqBVtRMQJvftcL
+        Operator: A3MJe1fhyWyJm9qRJqaTbRbEtYKixdyBVtRMQJvftcL
+        Initial daily prize: 3000000 USDC base units = 3 USDC
+        Initial season prize: 30000000 base units = 30 USDC
+        USDC decimals: 6
+
+    For each of these three pda we need to expose three endpoints that each fetches the respective data free solana rpc configurable in .env
+    Put them inside reusable utils so they can be used in other routes if needed
+    Config PDA
+    Seeds: ["config"]
+    Fields in state.rs:
+        payout_mint: Pubkey (payout token adderss)
+        genesis_timestamp: i64 (start of the whole thing in solana timestamps)
+        pending_prize: u64 (how much prizes left unclaimed)
+         < current_day_id - 1: i64 (when was the last daily resolution)
+        last_resolved_season: u64 (when was the last resolved season)
+        *secondsToResolution: derived from genesis in backend like genesis_timestamp - Math.floor(Date.now() / 1000), 
+    Vault ATA fields supplied by SPL Token:
+        amount (vaultBalance - normalized from e6 usdc units)
+
+    The program already exposes these derived values through get_game_state:
+        current_day_id (days since start or day index)
+        current_day_of_month (blockchain's source of truth use this don't derive)
+        current_season (current season oor month since start)
+        todays_prize (today's prize )
+        months_prize (month's prize)
+        pending_prize (unpaid prize or unclaimed)
+
+    This is separate. let's cache or from env grab token mint of the token in use, you can see on clearly above which is usdc devnet, update .example.env with it so i can add it in real .env as well
+    This new solana endpoint fetches rpc url also in .env to retrieve user balance from the configured token mint and returns the result, it can either support username or wallet address, but latter is preferred since that's one off wherea as username route is two way, heck only wallet make it. 
+    These aren't gated but public
+STEP 3. Logged in Home Page. 
+    It just displays conditionally either of two things:
+    1. User's lineups picks if already picked for the day
+    2. A Lineup pickup form if not picked for the day
+
+    the current day information comes from solana blockchain kinda of how solana endpoints return the info. There should be a helper function somewhere reusable.
+    Store this in Redis as lineups:{dayId}:{username}:{branch}, where branch is saved or picked, and use Solana’s currentDayId as the source of truth when choosing or creating the day. Users are keyed by immutable usernames, never wallet addresses.
+
+    remember the rule is 6 picks per day, locked list must have 6, but picked can have flexible number of them, more or less possible. so api endpoints enforce that. same items cannot be there. picked is of type string[], but locked is of type { lockedAt:timestamp,settledPrice:settled price in virtual dollars,lineups:{slug:string,initialPrice:priceInDollarsAtTheTimeOfLocking, finalPrice: nullInitiallyFilledDuringResolution}[]}, this initial price is important for leaderboard
+
+    if not locked, homepage shows the homepage picked list, that can be locked with lock btn or further saved with save btn and search field up above for searching for tokens to pick. search items appear below the search form, under the search there are trending (if it's possible to get most volatile coins from coingecko) and sponsored (make a api route that queries "config:sponsored_conis" array from redis which can or cannot exist if non existent say nothing to show here) to get tabs  with list of coins that can be picked
+    you know what search button click brings up a search form that pops up blurring and disabling the background and here search happens, users can cancel or click select after selecting the right token.
+    while we are at it let's build search api route as well in backend that bring results from coingecko api. the items once shown can be clicked on and it expands in line no new page to show it's performance graph of sort, there is a pick btn alongside it to pick it. and also cancel search btn
+    when saving or locking make sure to use coingecko slug based unique names. use coingecko skills if you have them. please use coingecko api from .env, or just provide an example under .env.example  how to add it
+
+    if picked items exist, homepage shows those picked items.
+
+    also show misc information like perhaps today's and this month's prize money in appropriate places. this is a mini dashboard remember. use solana routes for these info
+
+    user balance is also shown passing wallet address to the solana balance endpoint. this is dollar amount, usdc e6 so normalize, shown appropriately. dark/bright mode toggle up top alongside
+
+    Ok now another important part i forgot: when locked is true, then show their portfolio multi tab visualization:
+    Default: ranked horizontal bars of the six assets, animated by time
+    Alternate: a multi-line historical chart with normalized portfolio and individual asset values, loaded when requested not eagerly loaded, <15 min only two points - one at lock point and one at now, < 1hr show 15 min granularity if possible, >=1hr -> hourly snapshots
+    Also summed aggregate up top, like Today's total portfolio: ...
+
+    The rule is simple. we have lineups:{dayId}:{username}:{locked} which has timestamp when it was locked, then prices at the lock time per coin. Each user is assumed to be given 100 $V. virtual credits to trade with. so assuming each had 1/6th share, 100/6 dollars is the price. so the units of that currency they get is 100/(6 * priceDuringLock), then multiply by currentPrice and it is the current virtual dollar value
+
+    Also show countdown using initial secondsToResolution from solana one of endpoints to indicate urgency, it's a moving clock as well somewhere small enough to not be annoyance but nice to look at, hour:mins:sec
+
+    Lock and pick endpoints are behind authentication
+
+STEP 5. LeaderBoard
+monthly and daily, if it's the first day of the season (info acquired from solana api routes) then monthly shows the daily leaderboard as well.
+leaderboard has two selectable dropdowns between monthly and daily at top right of the page.
+on top left, there is previous button which is disabled if it's the first day of the season, when previous is clicked, data is loaded from server and cached, then on previous screen next btn appears, with pointer btn to current as well
+there is a leaderboard endpoint that can get todays realtime leaderboard, one of previous 30 days settled leaderboards, and monthly leaderboard, which can also have upto a few month priors leaderboard
+- real time leaderboard just queries the lineups:{today id}{username}{locked} entries in memory for now, for each coin computes (10/6) * currentPrice/initialPrice and sums, that's users current $v value currently, and highest ones ranked highest
+- current season leaderboard, it's calculated during daily resolution and accessibel via seasonLb:{seasonId}-> {username,value}[]
+- archived daily leaderboard is accessible via dailyLb:{dayId} -> {username,value}
+
+proably some indicator to indicate wher current user is located, if they are buried too deep show top 10 and some padding ... i guess and their position
+    
+STEP 5. Misc stuff
+
+add operator solana publicKey in .env.example and assume same exists in .env, now there is a route dumpJson that dumps current monthly or seasonal leaderboard into filesystem also served publicly named daily<solana api current day - 1>.json monthly<from solana program data current season - 1>.json respectively for daily or monthly provided that (in case of  daily) last_resolved_day < current_day_id - 1, and (if monthly) last_resolved_season < current_season - 1. make a route that accepts a signature signed by that operator providing json parameters for this route.
+
+Wallet Page maybe just a wallet icon in the top of the page
+    This page allows users to export their privy wallet keys, view their usdc token balance which comes from wallet address backend balance endpoint
