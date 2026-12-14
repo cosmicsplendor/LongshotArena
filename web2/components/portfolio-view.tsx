@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import type { CoinSummary, LineupEntry } from '@/lib/types';
 
 interface Props {
@@ -34,6 +34,16 @@ function calcPortfolio(lineups: LineupEntry[], currentPrices: PriceMap) {
   });
 }
 
+function pctInfo(value: number) {
+  const rounded = Number(value.toFixed(2));
+  if (rounded === 0) return { text: '0.00%', tone: 'flat' as const };
+  const abs = Math.abs(rounded).toFixed(2);
+  return {
+    text: `${rounded > 0 ? '+' : '-'}${abs}%`,
+    tone: rounded > 0 ? ('up' as const) : ('down' as const),
+  };
+}
+
 type OhlcPoint = { timestamp: number; open: number; high: number; low: number; close: number };
 
 export function PortfolioView({ lockedAt, lineups, coins }: Props) {
@@ -41,6 +51,9 @@ export function PortfolioView({ lockedAt, lineups, coins }: Props) {
   const [prices, setPrices] = useState<PriceMap>({});
   const [chartData, setChartData] = useState<Record<string, OhlcPoint[]> | null>(null);
   const [chartLoading, setChartLoading] = useState(false);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [trackWidth, setTrackWidth] = useState(0);
+  const hasLivePrices = lineups.some((e) => prices[e.slug] !== undefined);
 
   // Fetch current prices for all 6 slugs.
   useEffect(() => {
@@ -78,6 +91,17 @@ export function PortfolioView({ lockedAt, lineups, coins }: Props) {
     if (view === 'chart') void loadChart();
   }, [view, loadChart]);
 
+  useEffect(() => {
+    if (view !== 'bars' || !hasLivePrices) return;
+    const el = trackRef.current;
+    if (!el) return;
+    const measure = () => setTrackWidth(el.getBoundingClientRect().width);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [view, hasLivePrices, lineups.length]);
+
   const portfolio = calcPortfolio(lineups, prices);
   const totalValue = portfolio.reduce((sum, e) => sum + e.currentValue, 0);
   const totalChangePct = ((totalValue - VIRTUAL_TOTAL) / VIRTUAL_TOTAL) * 100;
@@ -85,7 +109,14 @@ export function PortfolioView({ lockedAt, lineups, coins }: Props) {
 
   // Sort by value descending for bars view.
   const sorted = [...portfolio].sort((a, b) => b.currentValue - a.currentValue);
-  const maxValue = Math.max(...sorted.map((e) => e.currentValue));
+  const maxAbsPct = Math.max(...sorted.map((e) => Math.abs(e.changePct)), 0);
+  const scaleMaxPct = maxAbsPct <= 0.05
+    ? 0.05
+    : maxAbsPct < 0.1
+    ? Math.ceil(maxAbsPct * 100) / 100
+    : Math.ceil(maxAbsPct * 10) / 10;
+  const scaleLabel = scaleMaxPct.toFixed(scaleMaxPct < 0.1 ? 2 : 1);
+  const totalPct = pctInfo(totalChangePct);
 
   return (
     <div className="portfolio">
@@ -95,8 +126,8 @@ export function PortfolioView({ lockedAt, lineups, coins }: Props) {
           <div className="portfolio-label" style={{marginTop: 20}}>Today's portfolio value</div>
           <div className="portfolio-total">
             <span className="balance-value">${totalValue.toFixed(2)}</span>
-            <span className={`pct pct-lg ${totalChangePct >= 0 ? 'pct-up' : 'pct-down'}`}>
-              {totalChangePct >= 0 ? '+' : ''}{totalChangePct.toFixed(2)}%
+            <span className={`pct pct-lg pct-${totalPct.tone}`}>
+              {totalPct.text}
             </span>
           </div>
           <div className="portfolio-entered" title={new Date(lockedAt).toLocaleString()}>
@@ -110,31 +141,65 @@ export function PortfolioView({ lockedAt, lineups, coins }: Props) {
       </div>
 
       {view === 'bars' && (
-        <div className="portfolio-bars">
-          {sorted.map((entry, i) => {
-            const pct = (entry.currentValue / maxValue) * 100;
-            const coin = coins?.[entry.slug];
-            return (
-              <div key={entry.slug} className="pbar-row">
-                <span className="pbar-rank">#{i + 1}</span>
-                <span className="pbar-coin">
-                  <CoinIcon coin={coin} slug={entry.slug} />
-                  <span className="pbar-name">{coin?.name ?? entry.slug.replace(/-/g, ' ')}</span>
-                </span>
-                <div className="pbar-track">
-                  <div
-                    className={`pbar-fill ${entry.changePct >= 0 ? 'pbar-up' : 'pbar-down'}`}
-                    style={{ width: `${pct}%` }}
-                  />
+        <>
+          <div className="portfolio-bars">
+            {hasLivePrices ? (
+              <>
+                {sorted.map((entry, i) => {
+                  const coin = coins?.[entry.slug];
+                  const info = pctInfo(entry.changePct);
+                  const barWidth = (Math.abs(entry.changePct) / scaleMaxPct) * 50;
+                  const isNegative = entry.changePct < 0;
+                  const pxWidth = trackWidth > 0 ? trackWidth * (barWidth / 100) : Infinity;
+                  const showDot = info.tone === 'flat' || pxWidth < 3;
+                  const dotLeft = info.tone === 'flat'
+                    ? 50
+                    : 50 + (isNegative ? -barWidth : barWidth);
+                  return (
+                    <div key={entry.slug} className="pbar-row">
+                      <span className="pbar-rank">#{i + 1}</span>
+                      <span className="pbar-coin">
+                        <CoinIcon coin={coin} slug={entry.slug} />
+                        <span className="pbar-name">{coin?.name ?? entry.slug.replace(/-/g, ' ')}</span>
+                      </span>
+                      <div className="pbar-track" ref={i === 0 ? trackRef : undefined}>
+                        <span className="pbar-zero" aria-hidden="true" />
+                        {showDot ? (
+                          <span
+                            className={`pbar-dot pbar-dot-${info.tone}`}
+                            style={{ left: `${dotLeft}%` }}
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <div
+                            className={`pbar-fill ${info.tone === 'up' ? 'pbar-up' : 'pbar-down'}`}
+                            style={isNegative ? { right: '50%', width: `${barWidth}%` } : { left: '50%', width: `${barWidth}%` }}
+                          />
+                        )}
+                      </div>
+                      <span className="pbar-value">${entry.currentValue.toFixed(2)}</span>
+                      <span className={`pct pbar-pct pct-${info.tone}`}>{info.text}</span>
+                    </div>
+                  );
+                })}
+                <div className="pbar-scale-row" aria-hidden="true">
+                  <span className="pbar-rank" />
+                  <span className="pbar-coin" />
+                  <div className="pbar-scale">
+                    <span>-{scaleLabel}%</span>
+                    <span>Lock price</span>
+                    <span>+{scaleLabel}%</span>
+                  </div>
+                  <span className="pbar-value" />
+                  <span className="pbar-pct" />
                 </div>
-                <span className="pbar-value">${entry.currentValue.toFixed(2)}</span>
-                <span className={`pct ${entry.changePct >= 0 ? 'pct-up' : 'pct-down'}`}>
-                  {entry.changePct >= 0 ? '+' : ''}{entry.changePct.toFixed(2)}%
-                </span>
-              </div>
-            );
-          })}
-        </div>
+              </>
+            ) : (
+              <div className="pbar-empty" role="status">Waiting for the first price update</div>
+            )}
+          </div>
+          <p className="hint portfolio-caption">Bars show each coin&apos;s change since you locked.</p>
+        </>
       )}
 
       {view === 'chart' && (
