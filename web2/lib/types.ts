@@ -45,3 +45,30 @@ export interface ConfigState {
   lastResolvedDay: string;
   lastResolvedSeason: string;
 }
+
+export interface LeaderboardRow {
+  rank: number;
+  username: string;
+  value: number;
+  isMe: boolean;
+}
+
+/** Marks ranks hidden between the top slice and the viewer's neighbourhood. */
+export interface LeaderboardGap {
+  gap: true;
+  skipped: number;
+}
+
+export interface LeaderboardResponse {
+  type: 'daily' | 'season';
+  /** `realtime` = live from locked entries, `settled` = archived season board. */
+  kind: 'realtime' | 'settled';
+  dayId?: string;
+  season: string;
+  dayOfMonth: string;
+  entries: (LeaderboardRow | LeaderboardGap)[];
+  total: number;
+  /** The viewer's own standing, when signed in and on the board. */
+  me: { rank: number; username: string; value: number } | null;
+  notice?: 'season-just-started';
+}

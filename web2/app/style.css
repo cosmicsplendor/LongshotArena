@@ -2097,6 +2097,133 @@ html[data-theme="dark"] .mirror-coin-icon-fallback {
   }
 }
 
+/* ---------- Leaderboard ---------- */
+
+.lb-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.lb-sub {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.lb-caption {
+  margin: 0;
+}
+
+.lb-list {
+  display: grid;
+  gap: 0;
+}
+
+.lb-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: var(--radius);
+  border-bottom: 1px solid var(--border);
+}
+
+.lb-row:last-child {
+  border-bottom-color: transparent;
+}
+
+.lb-row-me {
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  background: var(--accent-soft);
+}
+
+.lb-row-me:last-child {
+  border-bottom-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.lb-rank {
+  text-align: right;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.lb-row-me .lb-rank {
+  color: var(--accent-deep);
+}
+
+html[data-theme="dark"] .lb-row-me .lb-rank {
+  color: var(--accent);
+}
+
+.lb-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lb-badge {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.lb-value {
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.lb-gap {
+  padding: 6px 14px;
+  text-align: center;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.lb-empty {
+  margin: 0;
+  padding: 34px 16px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.lb-you-line {
+  margin: 0;
+  padding: 11px 14px;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+@media (max-width: 520px) {
+  .lb-row {
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+    gap: 10px;
+    padding: 10px 10px;
+  }
+}
+
 /* ---------- Dashboard overall ---------- */
 
 .dashboard {
