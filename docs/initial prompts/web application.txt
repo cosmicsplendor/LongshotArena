@@ -109,3 +109,4 @@ add operator solana publicKey in .env.example and assume same exists in .env, no
 
 Wallet Page maybe just a wallet icon in the top of the page
     This page allows users to export their privy wallet keys, view their usdc token balance which comes from wallet address backend balance endpoint
+    This page also allows sending the balance to external address, if possible.

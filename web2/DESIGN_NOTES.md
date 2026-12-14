@@ -60,11 +60,16 @@ Rules:
 - **Pill** — `.pill` with a `.dot` for small state badges (e.g. "Signed in").
 - **Balance / wallet** — `.wallet-row`, `.stat-block`, `.balance-value` + `.balance-symbol`, `.addr` for addresses.
 
-## Generative art (hero)
+## Hero art ("long shot")
 
-- The hero visual is **image-free**: blurred gradient `.orb`s + rotating `.rings` (SVG) + `.core` + `.grain`, all in `app/style.css`. Prefer extending this over adding raster assets.
-- It is tuned per theme: base rules are tuned for light mode, `html[data-theme="dark"]` overrides deepen the shadow layer and brighten the glow. Test any change in **both** themes.
-- Keep animations transform/opacity only and ensure `prefers-reduced-motion` still disables them (already handled globally).
+- The hero visual is **image-free** SVG + CSS in `app/style.css`. It shows a single shot arcing across a long distance into a distant target — the product metaphor.
+- Elements: `.ls-baseline` (dotted ground distance), `.ls-guide` (faint trajectory hint), `.ls-arc` (the trail, drawn via `stroke-dashoffset` on a `pathLength="1"` path), `.ls-dot` (the shot, moved by SMIL `animateMotion` along the same path), `.ls-ring-*` + `.ls-bull` (target).
+- No background plate: the art floats directly on the page background. Do **not** add a full-bleed overlay (e.g. a grain/scanline rectangle) inside `.hero-art` — a square layer reads as a "glass screen" against the bg. Keep it blended.
+- The shot's opacity is animated too (fade in at launch, fade out on impact) so the loop never snaps the dot back to the start. Keep the fade keyframes in step with `animateMotion` (`keyTimes` on both).
+- Keep it legible: one arc, one target. The trail draw and the dot share the same 3.4s loop so the dot stays at the leading edge.
+- Tuned per theme (base rules = light, `html[data-theme="dark"]` brightens the hint lines). Test any change in **both** themes.
+- Animate only `transform` / `opacity` / `stroke-*`. `prefers-reduced-motion` renders a still frame (trail fully drawn, no travelling dot) — preserve that if you edit it.
+- Gradient stops are styled via the `.ls-stop-*` classes because SVG presentation attributes can't take `var()`; keep token usage there.
 
 ## Motion
 

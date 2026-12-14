@@ -79,7 +79,7 @@ export default function Home() {
     finally { setClaiming(false); }
   }
 
-  if (!ready) return <section className="card panel-narrow"><p className="muted">Loading…</p></section>;
+  if (!ready) return <div className="loading" role="status" aria-label="Loading"><span className="spinner" aria-hidden="true" /></div>;
 
   if (!authenticated) {
     return (
@@ -88,7 +88,7 @@ export default function Home() {
           <div className="hero-copy">
             <p className="eyebrow">Daily crypto lineups · Solana</p>
             <h1>Six picks. <span className="glow">One shot.</span> Real prizes.</h1>
-            <p className="lede">Build a lineup of six crypto assets on Solana every day. Highest portfolio value at resolution takes the pot — verified on-chain and settled in USDC. <strong>Free forever</strong> — no entry fees, ever.</p>
+            <p className="lede">Build a lineup of six crypto assets on solana every day. Highest portfolio value at resolution takes the pot. Verifiable on-chain and settled in USDC. Free to play.</p>
             <div className="cta-row">
               <Button onClick={() => void signIn('google')} loading={signingIn === 'google'} loadingText="Opening Google…">Continue with Google</Button>
               <Button variant="secondary" onClick={() => void signIn('twitter')} loading={signingIn === 'twitter'} loadingText="Opening X…">Continue with X</Button>
@@ -98,20 +98,43 @@ export default function Home() {
               <div className="stat"><div className="stat-value">Free</div><div className="stat-label">Forever</div></div>
               <div className="stat"><div className="stat-value">6</div><div className="stat-label">Picks per day</div></div>
               <div className="stat"><div className="stat-value">USDC</div><div className="stat-label">Prize pool</div></div>
-              <div className="stat"><div className="stat-value">On-chain</div><div className="stat-label">Resolution</div></div>
             </div>
           </div>
           <div className="hero-art" aria-hidden="true">
-            <div className="orb orb-a" />
-            <div className="orb orb-b" />
-            <div className="orb orb-c" />
-            <svg className="rings" viewBox="0 0 400 400">
-              <circle cx="200" cy="200" r="118" />
-              <circle cx="200" cy="200" r="164" />
-              <circle cx="200" cy="200" r="196" />
+            <svg className="longshot" viewBox="0 0 400 400">
+              <defs>
+                <linearGradient id="lsTrail" x1="0" y1="1" x2="1" y2="0">
+                  <stop offset="0%" className="ls-stop-1" />
+                  <stop offset="60%" className="ls-stop-2" />
+                  <stop offset="100%" className="ls-stop-3" />
+                </linearGradient>
+              </defs>
+
+              {/* Ground distance the shot has to cover. */}
+              <line className="ls-baseline" x1="44" y1="352" x2="360" y2="352" />
+              {/* Faint hint of the trajectory. */}
+              <path className="ls-guide" d="M 44 340 C 130 20 275 15 358 92" />
+              {/* Live trail, drawn by the shot on each pass. */}
+              <path className="ls-arc" pathLength={1} stroke="url(#lsTrail)" d="M 44 340 C 130 20 275 15 358 92" />
+
+              {/* Launch point. */}
+              <circle className="ls-base" cx="44" cy="340" r="4" />
+
+              {/* Distant target. */}
+              <g transform="translate(358 92)">
+                <circle className="ls-pulse" r="30" />
+                <circle className="ls-ring ls-ring-1" r="30" />
+                <circle className="ls-ring ls-ring-2" r="19" />
+                <circle className="ls-ring ls-ring-3" r="9" />
+                <circle className="ls-bull" r="3.5" />
+              </g>
+
+              {/* The shot itself: fades in at launch, fades out on impact. */}
+              <circle className="ls-dot" r="5">
+                <animateMotion dur="3.4s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.82;1" path="M 44 340 C 130 20 275 15 358 92" />
+                <animate attributeName="opacity" dur="3.4s" repeatCount="indefinite" calcMode="linear" values="0;1;1;0" keyTimes="0;0.1;0.82;1" />
+              </circle>
             </svg>
-            <div className="core" />
-            <div className="grain" />
           </div>
         </section>
       </>

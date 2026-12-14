@@ -46,7 +46,7 @@ export default function Demo() {
     } finally { setBusy(false); }
   }
 
-  if (!ready) return <section className="card panel-narrow"><p className="muted">Loading…</p></section>;
+  if (!ready) return <div className="loading" role="status" aria-label="Loading"><span className="spinner" aria-hidden="true" /></div>;
 
   if (!authenticated || !username) {
     const text = !authenticated ? 'Sign in with Google or X to try the signing demo.' : 'Claim a username on the home page first.';
