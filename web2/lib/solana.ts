@@ -1,10 +1,16 @@
 import 'server-only';
 import { Connection, PublicKey } from '@solana/web3.js';
 
+const configuredCluster =
+  process.env.SOLANA_CLUSTER ??
+  process.env.NEXT_PUBLIC_SOLANA_CLUSTER ??
+  'devnet';
+const normalizedCluster = configuredCluster.toLowerCase();
 const RPC_URL =
   process.env.SOLANA_RPC_URL ??
-  process.env.NEXT_PUBLIC_SOLANA_DEVNET_RPC_URL ??
-  'https://api.devnet.solana.com';
+  (normalizedCluster === 'mainnet' || normalizedCluster === 'mainnet-beta'
+    ? process.env.NEXT_PUBLIC_SOLANA_MAINNET_RPC_URL ?? 'https://api.mainnet-beta.solana.com'
+    : process.env.NEXT_PUBLIC_SOLANA_DEVNET_RPC_URL ?? 'https://api.devnet.solana.com');
 
 // Devnet USDC mint (see docs/deployments.md). Override per environment.
 const TOKEN_MINT = process.env.SOLANA_USDC_MINT ?? '4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU';

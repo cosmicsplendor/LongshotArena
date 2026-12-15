@@ -6,10 +6,16 @@ import { getAccount } from '@solana/spl-token';
 // Config — read from environment
 // ---------------------------------------------------------------------------
 
+const configuredCluster =
+  process.env.SOLANA_CLUSTER ??
+  process.env.NEXT_PUBLIC_SOLANA_CLUSTER ??
+  'devnet';
+const normalizedCluster = configuredCluster.toLowerCase();
 const RPC_URL =
   process.env.SOLANA_RPC_URL ??
-  process.env.NEXT_PUBLIC_SOLANA_DEVNET_RPC_URL ??
-  'https://api.devnet.solana.com';
+  (normalizedCluster === 'mainnet' || normalizedCluster === 'mainnet-beta'
+    ? process.env.NEXT_PUBLIC_SOLANA_MAINNET_RPC_URL ?? 'https://api.mainnet-beta.solana.com'
+    : process.env.NEXT_PUBLIC_SOLANA_DEVNET_RPC_URL ?? 'https://api.devnet.solana.com');
 
 const PROGRAM_ID = new PublicKey(
   process.env.SOLANA_PROGRAM_ID ?? '488uxezA24pJ4ziYEzrN5t1WFVDmUg3kvmJywo2B3hbB',

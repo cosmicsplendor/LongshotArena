@@ -17,6 +17,8 @@ type SaveState = 'idle' | 'saving' | 'saved' | 'error';
 type VaultState = {
   formatted: string;
   amount: number;
+  address: string;
+  explorerUrl: string;
 };
 
 const SLOT_COUNT = 6;
@@ -379,7 +381,21 @@ function DashboardHeader({ gameState, balance, vault, secondsToResolution }: {
           {vault && (
             <div className="dash-meta">
               <span className="dash-label">Prize vault</span>
-              <span className="dash-meta-value">${vault.formatted} <small>USDC</small></span>
+              <a
+                className="dash-meta-value dash-vault-link"
+                href={vault.explorerUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`View prize vault USDC account with balance $${vault.formatted}`}
+              >
+                ${vault.formatted} <small>USDC</small>
+                <span className="dash-external-arrow" aria-hidden="true">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M7 17L17 7M8 7h9v9" />
+                  </svg>
+                </span>
+              </a>
             </div>
           )}
         </div>

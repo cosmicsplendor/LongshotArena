@@ -931,6 +931,27 @@ html[data-theme="dark"] .icon-link {
   letter-spacing: 0.05em;
 }
 
+.dash-vault-link {
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.dash-vault-link:hover {
+  color: var(--accent-deep);
+}
+
+html[data-theme="dark"] .dash-vault-link:hover {
+  color: var(--accent);
+}
+
+.dash-external-arrow {
+  color: var(--accent-deep);
+}
+
+html[data-theme="dark"] .dash-external-arrow {
+  color: var(--accent);
+}
+
 .dash-countdown {
   display: flex;
   flex-direction: column;
