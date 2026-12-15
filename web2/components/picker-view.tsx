@@ -14,6 +14,10 @@ interface Props {
 
 type Status = { kind: 'info' | 'ok' | 'error'; text: string };
 type SaveState = 'idle' | 'saving' | 'saved' | 'error';
+type VaultState = {
+  formatted: string;
+  amount: number;
+};
 
 const SLOT_COUNT = 6;
 
@@ -58,6 +62,7 @@ export function PickerView({ token, wallet, onSeasonDay }: Props) {
   const [gameState, setGameState] = useState<GameState | null>(null);
   const [config, setConfig] = useState<ConfigState | null>(null);
   const [balance, setBalance] = useState<{ formatted: string; symbol: string } | null>(null);
+  const [vault, setVault] = useState<VaultState | null>(null);
   const [picks, setPicks] = useState<string[]>([]);
   const [locked, setLocked] = useState<LockedLineup | null>(null);
   const [coinCache, setCoinCache] = useState<Record<string, CoinSummary>>({});
@@ -75,10 +80,11 @@ export function PickerView({ token, wallet, onSeasonDay }: Props) {
   useEffect(() => {
     void (async () => {
       try {
-        const [gs, cfg, bal, lineup] = await Promise.all([
+        const [gs, cfg, bal, vaultData, lineup] = await Promise.all([
           fetch('/api/game/state').then((r) => r.json()) as Promise<GameState>,
           fetch('/api/game/config').then((r) => r.json()) as Promise<ConfigState>,
           fetch(`/api/balance?address=${encodeURIComponent(wallet)}`).then((r) => r.json()),
+          fetch('/api/game/vault').then((r) => r.json()) as Promise<VaultState>,
           authed('/api/lineups/pick', token) as Promise<{
             dayId: string;
             picked?: string[];
@@ -89,6 +95,7 @@ export function PickerView({ token, wallet, onSeasonDay }: Props) {
         setGameState(gs);
         setConfig(cfg);
         setBalance(bal);
+        if (Number.isFinite(vaultData.amount)) setVault(vaultData);
         if (gs?.currentSeason && gs?.currentDayOfMonth) {
           onSeasonDay?.(`S${gs.currentSeason} · Day ${gs.currentDayOfMonth}`);
         }
@@ -196,6 +203,7 @@ export function PickerView({ token, wallet, onSeasonDay }: Props) {
         <DashboardHeader
           gameState={gameState}
           balance={balance}
+          vault={vault}
           secondsToResolution={secondsToResolution}
         />
         {status && <p className={`status ${status.kind === 'error' ? 'status-error' : 'status-ok'}`} role="status">{status.text}</p>}
@@ -212,6 +220,7 @@ export function PickerView({ token, wallet, onSeasonDay }: Props) {
       <DashboardHeader
         gameState={gameState}
         balance={balance}
+        vault={vault}
         secondsToResolution={secondsToResolution}
       />
 
@@ -335,13 +344,13 @@ export function PickerView({ token, wallet, onSeasonDay }: Props) {
 // ---------------------------------------------------------------------------
 // Shared dashboard header — prize hierarchy + countdown
 // ---------------------------------------------------------------------------
-function DashboardHeader({ gameState, balance, secondsToResolution }: {
+function DashboardHeader({ gameState, balance, vault, secondsToResolution }: {
   gameState: GameState | null;
   balance: { formatted: string; symbol: string } | null;
+  vault: VaultState | null;
   secondsToResolution: number;
 }) {
-  const winnings = balance ? Number.parseFloat(balance.formatted) : 0;
-  const showWinnings = Number.isFinite(winnings) && winnings > 0;
+  const showWinnings = balance !== null;
 
   return (
     <div className="dash-header card">
@@ -358,15 +367,23 @@ function DashboardHeader({ gameState, balance, secondsToResolution }: {
             </div>
           </div>
         )}
-        {showWinnings && balance && (
-          <div className="dash-secondary">
+      </div>
+      {(showWinnings || vault) && (
+        <div className="dash-secondary">
+          {showWinnings && balance && (
             <div className="dash-meta">
               <span className="dash-label">Winnings</span>
               <span className="dash-meta-value">${balance.formatted} <small>{balance.symbol}</small></span>
             </div>
-          </div>
-        )}
-      </div>
+          )}
+          {vault && (
+            <div className="dash-meta">
+              <span className="dash-label">Prize vault</span>
+              <span className="dash-meta-value">${vault.formatted} <small>USDC</small></span>
+            </div>
+          )}
+        </div>
+      )}
       <div className="dash-countdown">
         <CountdownTimer initialSeconds={secondsToResolution} />
       </div>

@@ -838,17 +838,19 @@ html[data-theme="dark"] .icon-link {
 /* ---------- Dashboard header ---------- */
 
 .dash-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  align-items: start;
   gap: 20px;
-  flex-wrap: wrap;
 }
 
 .dash-main {
   display: grid;
   gap: 16px;
   min-width: 0;
+  grid-column: 1;
+  grid-row: 1 / 3;
 }
 
 .dash-prize-block {
@@ -890,6 +892,16 @@ html[data-theme="dark"] .icon-link {
   flex-wrap: wrap;
   gap: 10px 26px;
   align-items: flex-end;
+  justify-content: flex-end;
+  grid-column: 2;
+  grid-row: 2;
+  align-self: end;
+}
+
+.dash-countdown {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
 }
 
 .dash-meta {
@@ -2402,7 +2414,11 @@ html[data-theme="dark"] .lb-row-me .lb-rank {
 
 @media (max-width: 520px) {
   .dash-header {
+    display: flex;
     flex-direction: column;
+  }
+  .dash-secondary {
+    align-self: flex-end;
   }
   .dash-countdown {
     align-items: flex-start;
