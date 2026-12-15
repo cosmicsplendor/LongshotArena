@@ -104,3 +104,34 @@ export function dayIdAt(unixTimestamp: number, genesisTimestamp: number, seconds
 export function seasonForDay(dayId: number, daysPerSeason: number): number {
   return Math.floor(dayId / daysPerSeason) + 1;
 }
+
+export interface PriceSample {
+  timestamp: number;
+  price: number;
+}
+
+export function pickNearestSample(
+  points: Array<[number, number]>,
+  target: number,
+): PriceSample {
+  let best: PriceSample | null = null;
+  for (const point of points) {
+    const rawTimestamp = point?.[0];
+    const price = point?.[1];
+    if (
+      typeof rawTimestamp !== 'number' ||
+      typeof price !== 'number' ||
+      !Number.isFinite(rawTimestamp) ||
+      !Number.isFinite(price) ||
+      price <= 0
+    ) {
+      continue;
+    }
+    const timestamp = Math.round(rawTimestamp > 1e11 ? rawTimestamp / 1000 : rawTimestamp);
+    if (!best || Math.abs(timestamp - target) < Math.abs(best.timestamp - target)) {
+      best = { timestamp, price };
+    }
+  }
+  if (!best) throw new Error('No usable historical price samples were returned');
+  return best;
+}

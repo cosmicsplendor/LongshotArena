@@ -17,6 +17,7 @@ import {
   calculateDailyScore,
   dayIdAt,
   merkleRoot,
+  pickNearestSample,
   seasonForDay,
   sortDaily,
   sortSeason,
@@ -48,6 +49,8 @@ interface KeeperConfig {
   secondsPerDay: number;
   daysPerSeason: number;
   priceCaptureGraceSeconds: number;
+  historicalPriceWindowSeconds: number;
+  historicalPriceMaxAgeDays: number;
   redisRestUrl: string;
   redisRestToken: string;
   coingeckoBaseUrl: string;
@@ -196,6 +199,12 @@ async function loadConfig(): Promise<KeeperConfig> {
   if (!Number.isInteger(config.priceCaptureGraceSeconds) || config.priceCaptureGraceSeconds < 0) {
     throw new Error('priceCaptureGraceSeconds must be a non-negative integer');
   }
+  if (!Number.isInteger(config.historicalPriceWindowSeconds) || config.historicalPriceWindowSeconds < 60) {
+    throw new Error('historicalPriceWindowSeconds must be an integer of at least 60');
+  }
+  if (!Number.isInteger(config.historicalPriceMaxAgeDays) || config.historicalPriceMaxAgeDays < 1) {
+    throw new Error('historicalPriceMaxAgeDays must be an integer of at least 1');
+  }
   if (!Number.isInteger(config.retryAttempts) || config.retryAttempts < 1 || config.retryAttempts > 5) {
     throw new Error('retryAttempts must be between 1 and 5');
   }
@@ -336,6 +345,51 @@ async function fetchPrices(
     }
   }
   return prices;
+}
+
+interface PriceSourceMeta {
+  mode: 'spot' | 'historical' | 'stored-finals' | 'none';
+  boundary: number;
+  capturedAt: string;
+  samples?: Record<string, { timestamp: number; driftSeconds: number; points: number }>;
+}
+
+async function fetchHistoricalPrices(
+  config: KeeperConfig,
+  slugs: string[],
+  boundary: number,
+): Promise<{ prices: Record<string, number>; samples: NonNullable<PriceSourceMeta['samples']> }> {
+  const window = config.historicalPriceWindowSeconds;
+  const from = boundary - window;
+  const to = Math.min(boundary + window, Math.floor(Date.now() / 1000));
+  if (to <= from) throw new Error(`Historical price window around ${boundary} is empty`);
+  const prices: Record<string, number> = {};
+  const samples: NonNullable<PriceSourceMeta['samples']> = {};
+  for (const slug of [...new Set(slugs)].sort()) {
+    const url = new URL(
+      `${config.coingeckoBaseUrl.replace(/\/$/, '')}/coins/${encodeURIComponent(slug)}/market_chart/range`,
+    );
+    url.searchParams.set('vs_currency', 'usd');
+    url.searchParams.set('from', String(from));
+    url.searchParams.set('to', String(to));
+    const response = await retry(config, 'coingecko-historical', async () => {
+      const result = await fetch(url, { headers: coinGeckoHeaders(config.coingeckoApiKey) });
+      if (!result.ok) throw new Error(`CoinGecko returned HTTP ${result.status}`);
+      return result.json() as Promise<{ prices?: Array<[number, number]> }>;
+    });
+    const points = Array.isArray(response.prices) ? response.prices : [];
+    if (points.length === 0) {
+      throw new Error(`CoinGecko has no historical prices for ${slug} around ${boundary}`);
+    }
+    const sample = pickNearestSample(points, boundary);
+    prices[slug] = sample.price;
+    samples[slug] = {
+      timestamp: sample.timestamp,
+      driftSeconds: sample.timestamp - boundary,
+      points: points.length,
+    };
+  }
+  return { prices, samples };
 }
 
 function digest(content: string): string {
@@ -611,7 +665,13 @@ async function settleDaily(
   genesisTimestamp: number,
 ): Promise<
   | { waiting: string }
-  | { waiting: null; entries: PublicEntry[]; winner: PublicKey; prices: Record<string, number> }
+  | {
+      waiting: null;
+      entries: PublicEntry[];
+      winner: PublicKey;
+      prices: Record<string, number>;
+      priceSource: PriceSourceMeta | null;
+    }
 > {
   const existingBoard = await redis.get<DailyBoardRow[]>(`dailyLb:${dayId}`);
   const lockedKeys = await redisScan(redis, `lineups:${dayId}:*:locked`);
@@ -637,7 +697,10 @@ async function settleDaily(
 
   const slugs = validEntries.flatMap(({ entry }) => entry.lineups.map((pick) => pick.slug));
   const snapshotKey = `keeper:daily:${dayId}:prices`;
+  const sourceKey = `keeper:daily:${dayId}:price-source`;
+  const boundary = genesisTimestamp + (dayId + 1) * config.secondsPerDay;
   let prices = await redis.get<Record<string, number>>(snapshotKey);
+  let priceSource = await redis.get<PriceSourceMeta>(sourceKey);
   if (!prices) {
     const hasHistoricalFinals = validEntries.length > 0 && validEntries.every(({ entry }) =>
       entry.lineups.every((pick) =>
@@ -671,34 +734,71 @@ async function settleDaily(
     } else if (validEntries.length === 0) {
       prices = {};
     } else {
-      const boundary = genesisTimestamp + (dayId + 1) * config.secondsPerDay;
-      if (chainTimestamp > boundary + config.priceCaptureGraceSeconds) {
+      const captureDelaySeconds = Math.max(0, chainTimestamp - boundary);
+      const maxAgeSeconds = config.historicalPriceMaxAgeDays * config.secondsPerDay;
+      if (captureDelaySeconds > maxAgeSeconds) {
         log('resolution-waiting', {
           type: 'daily',
           periodId: dayId,
           stage: 'historical-prices',
           outcome: 'waiting',
-          reason: 'end-of-day price data is missing and the capture grace period elapsed',
+          reason: 'the day boundary is older than any available price source',
           boundary,
           chainTimestamp,
+          captureDelaySeconds,
         });
-        return { waiting: 'end-of-day price data is no longer available for a safe capture' };
+        return { waiting: 'the day boundary is too old for a safe price capture' };
       }
-      const fetched = await fetchPrices(config, slugs);
+      const useHistorical = captureDelaySeconds > config.priceCaptureGraceSeconds;
+      let samples: PriceSourceMeta['samples'];
+      if (useHistorical) {
+        try {
+          const historical = await fetchHistoricalPrices(config, slugs, boundary);
+          prices = historical.prices;
+          samples = historical.samples;
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          log('resolution-waiting', {
+            type: 'daily',
+            periodId: dayId,
+            stage: 'historical-prices',
+            outcome: 'waiting',
+            reason: 'historical price lookup failed after the capture grace period elapsed',
+            boundary,
+            captureDelaySeconds,
+            error: message,
+          });
+          return { waiting: `historical price lookup failed: ${message}` };
+        }
+      } else {
+        prices = await fetchPrices(config, slugs);
+      }
+      priceSource = {
+        mode: useHistorical ? 'historical' : 'spot',
+        boundary,
+        capturedAt: new Date().toISOString(),
+        ...(samples && Object.keys(samples).length > 0 ? { samples } : {}),
+      };
       log('price-capture', {
         type: 'daily',
         periodId: dayId,
         stage: 'historical-prices',
         outcome: 'success',
-        captureDelaySeconds: Math.max(0, chainTimestamp - boundary),
+        mode: priceSource.mode,
+        captureDelaySeconds,
+        maxDriftSeconds: samples && Object.keys(samples).length > 0
+          ? Math.max(...Object.values(samples).map((sample) => Math.abs(sample.driftSeconds)))
+          : undefined,
       });
-      await redis.set(snapshotKey, fetched, { nx: true });
-      prices = await redis.get<Record<string, number>>(snapshotKey);
     }
     if (!await redis.get<Record<string, number>>(snapshotKey)) {
       await redis.set(snapshotKey, prices, { nx: true });
     }
+    if (priceSource && !await redis.get<PriceSourceMeta>(sourceKey)) {
+      await redis.set(sourceKey, priceSource, { nx: true });
+    }
     prices = await redis.get<Record<string, number>>(snapshotKey);
+    priceSource = await redis.get<PriceSourceMeta>(sourceKey) ?? priceSource;
   }
   prices ??= {};
   for (const slug of new Set(slugs)) {
@@ -757,7 +857,7 @@ async function settleDaily(
   });
   log('redis-settlement', { type: 'daily', periodId: dayId, stage: 'redis', outcome: 'success', entries: entries.length });
   const winner = entries[0] ? new PublicKey(entries[0].wallet) : PublicKey.default;
-  return { waiting: null, entries, winner, prices: priceSnapshot };
+  return { waiting: null, entries, winner, prices: priceSnapshot, priceSource };
 }
 
 async function updateSeasonBoard(
@@ -1134,6 +1234,7 @@ async function run(): Promise<void> {
           provider: 'CoinGecko',
           vsCurrency: 'usd',
           prices: settlement.prices,
+          ...(settlement.priceSource ?? {}),
         },
         entries: settlement.entries,
       };

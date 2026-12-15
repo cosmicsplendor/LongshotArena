@@ -54,6 +54,19 @@ The end-of-day run should follow these stages:
 6. When the day closes a season, run the same flow for `seasonLb:{seasonId}` and call monthly resolution
    after all 30 daily periods in that season have resolved.
 
+Price capture should use one immutable Redis snapshot per settled day:
+
+- If settlement starts within one hour of the day boundary, a live CoinGecko simple-price snapshot is
+  acceptable.
+- If settlement starts more than one hour after the boundary, fetch hourly historical range data and
+  select the sample nearest to the exact day boundary.
+- Cache the selected snapshot once at `keeper:daily:{dayId}:prices`; never replace it with later live or
+  historical prices during retries or catch-up runs.
+- If a Redis settled board already contains complete `finalPrice` values, prefer those stored values
+  and verify that every player/coin uses the same price.
+- If historical lookup fails or data is unavailable, wait and retry. Do not silently replace a missed
+  day-end price with a later current price.
+
 The keeper must not request or submit an on-chain resolution too early. It should derive the current
 period from Solana genesis and clock state and check Redis settlement flags or on-chain counters before
 acting. A previous unresolved day or season is a retryable waiting state, not a resolution failure.
