@@ -157,7 +157,6 @@ function LineupLoadingView() {
       </div>
       <div className="picker-actions" aria-hidden="true">
         <span className="btn btn-primary lineup-loading-action">
-          <span className="loading-block loading-action-text" />
         </span>
       </div>
     </div>
