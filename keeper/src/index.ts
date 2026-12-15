@@ -325,6 +325,13 @@ function coinGeckoHeaders(apiKey: string): HeadersInit {
     : { 'x-cg-demo-api-key': apiKey };
 }
 
+function coinGeckoBaseUrl(config: KeeperConfig): string {
+  if (config.coingeckoApiKey.startsWith('CG-')) {
+    return 'https://pro-api.coingecko.com/api/v3';
+  }
+  return config.coingeckoBaseUrl.replace(/\/$/, '');
+}
+
 async function fetchPrices(
   config: KeeperConfig,
   slugs: string[],
@@ -333,7 +340,7 @@ async function fetchPrices(
   const uniqueSlugs = [...new Set(slugs)].sort();
   for (let start = 0; start < uniqueSlugs.length; start += 100) {
     const batch = uniqueSlugs.slice(start, start + 100);
-    const url = new URL(`${config.coingeckoBaseUrl.replace(/\/$/, '')}/simple/price`);
+    const url = new URL(`${coinGeckoBaseUrl(config)}/simple/price`);
     url.searchParams.set('ids', batch.join(','));
     url.searchParams.set('vs_currencies', 'usd');
     const response = await retry(config, 'coingecko-prices', async () => {
@@ -372,11 +379,12 @@ async function fetchHistoricalPrices(
   const samples: NonNullable<PriceSourceMeta['samples']> = {};
   for (const slug of [...new Set(slugs)].sort()) {
     const url = new URL(
-      `${config.coingeckoBaseUrl.replace(/\/$/, '')}/coins/${encodeURIComponent(slug)}/market_chart/range`,
+      `${coinGeckoBaseUrl(config)}/coins/${encodeURIComponent(slug)}/market_chart/range`,
     );
     url.searchParams.set('vs_currency', 'usd');
     url.searchParams.set('from', String(from));
     url.searchParams.set('to', String(to));
+    url.searchParams.set('interval', 'hourly');
     const response = await retry(config, 'coingecko-historical', async () => {
       const result = await fetch(url, { headers: coinGeckoHeaders(config.coingeckoApiKey) });
       if (!result.ok) throw new Error(`CoinGecko returned HTTP ${result.status}`);
