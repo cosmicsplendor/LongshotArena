@@ -220,9 +220,11 @@ export default function Home() {
         <div className="row-between">
           <div className="season-head">
             <h2 style={{ margin: 0, fontSize: 'clamp(18px,2.5vw,24px)', textTransform: "uppercase", color: "#0FD283" }}>{seasonDay ?? ''}</h2>
-            <Link href="/leaderboard" className="leaderboard-link">Leaderboard →</Link>
           </div>
-          <AvatarMenu username={username} photoUrl={photoUrl} userId={userId} onLogout={() => void logout()} />
+          <div className="header-account">
+            <Link href="/leaderboard" className="leaderboard-link">Leaderboard →</Link>
+            <AvatarMenu username={username} photoUrl={photoUrl} userId={userId} onLogout={() => void logout()} />
+          </div>
         </div>
         <PickerView token={accessToken} wallet={wallet} onSeasonDay={handleSeasonDay} />
       </div>

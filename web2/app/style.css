@@ -706,6 +706,14 @@ html[data-theme="dark"] .ls-guide {
   flex-wrap: wrap;
 }
 
+.header-account {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  margin-left: auto;
+}
+
 .season-head {
   display: flex;
   align-items: baseline;
@@ -873,7 +881,7 @@ html[data-theme="dark"] .icon-link {
 }
 
 .dash-prize {
-  font-size: clamp(32px, 5vw, 46px);
+  font-size: clamp(24px, 4vw, 38px);
   font-weight: 700;
   letter-spacing: -0.04em;
   line-height: 1;
@@ -2413,6 +2421,19 @@ html[data-theme="dark"] .lb-row-me .lb-rank {
 }
 
 @media (max-width: 520px) {
+  .dash-prizes {
+    gap: 12px 18px;
+  }
+  .dash-prize {
+    font-size: 22px;
+  }
+  .dash-prize small {
+    display: block;
+    margin-top: 5px;
+  }
+  .header-account {
+    gap: 10px;
+  }
   .dash-header {
     display: flex;
     flex-direction: column;
