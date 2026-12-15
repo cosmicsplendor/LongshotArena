@@ -172,6 +172,7 @@ export default function Home() {
           <div className="cta-row">
             <Button onClick={() => void signIn('google')} loading={signingIn === 'google'} loadingText="Opening Google…">Continue with Google</Button>
             <Button variant="secondary" onClick={() => void signIn('twitter')} loading={signingIn === 'twitter'} loadingText="Opening X…">Continue with X</Button>
+            <Link href="/leaderboard" className="leaderboard-link cta-leaderboard-link">Leaderboard →</Link>
           </div>
           {status && <p className="status status-error" role="status" style={{ marginTop: 20 }}>{status.text}</p>}
           <div className="stats">

@@ -730,6 +730,15 @@ html[data-theme="dark"] .leaderboard-link:hover {
   color: var(--accent);
 }
 
+.cta-leaderboard-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 46px;
+  padding: 0 4px;
+  font-size: 15px;
+  color: var(--text);
+}
+
 .grow {
   flex: 1;
   min-width: 0;
