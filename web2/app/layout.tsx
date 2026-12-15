@@ -9,9 +9,10 @@ export const metadata: Metadata = {
   description: 'Daily crypto lineups on Solana. Six picks, one shot, real prizes.',
 };
 
-// Dark is the default (set on <html> below). This runs before paint and only
-// overrides when the visitor previously picked a theme.
-const themeScript = `(function(){try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark'){document.documentElement.dataset.theme=t;}}catch(e){}})();`;
+// Runs before paint. Dark is the default on <html>; override it when a theme was
+// saved. Also mark a stored Privy session so the home page can show the lineup
+// shell instead of the logged-out hero (the server cannot see localStorage).
+const themeScript = `(function(){try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark'){document.documentElement.dataset.theme=t;}if(localStorage.getItem('privy:token')||localStorage.getItem('privy:refresh_token'))document.documentElement.dataset.privy='1';}catch(e){}})();`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const configured = Boolean(process.env.NEXT_PUBLIC_PRIVY_APP_ID);

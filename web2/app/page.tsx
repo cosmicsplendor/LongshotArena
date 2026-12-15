@@ -193,6 +193,12 @@ export default function Home() {
   const handleSeasonDay = useCallback((label: string) => setSeasonDay(label), []);
 
   useEffect(() => {
+    if (!ready) return;
+    document.documentElement.dataset.privyReady = '1';
+    if (!authenticated) delete document.documentElement.dataset.privy;
+  }, [ready, authenticated]);
+
+  useEffect(() => {
     if (!authenticated) { setUsername(null); setWallet(null); setStatus(null); setSeasonDay(null); setProfileLoading(false); return; }
     let cancelled = false;
     setProfileLoading(true);
@@ -239,8 +245,13 @@ export default function Home() {
     } finally { setClaiming(false); }
   }
 
+  // The logged-out hero is the server HTML. For a returning session, layout's
+  // boot script sets data-privy before paint so CSS shows .home-boot instead,
+  // until Privy is ready and .home-live takes over.
+  let live: React.ReactNode;
+
   if (!authenticated) {
-    return (
+    live = (
       <section className="hero">
         <div className="hero-copy">
           <p className="eyebrow">Daily crypto lineups · Solana</p>
@@ -286,15 +297,13 @@ export default function Home() {
         </div>
       </section>
     );
-  }
+  } else if (profileLoading || (!username && !wallet && !accessToken)) {
+    live = <LineupLoadingView />;
+  } else if (username && wallet && accessToken) {
 
-  if (profileLoading || (!username && !wallet && !accessToken)) return <LineupLoadingView />;
-
-  // Fully onboarded.
-  if (username && wallet && accessToken) {
     const photoUrl = user?.twitter?.profilePictureUrl ?? undefined;
     const userId = user?.id ?? username;
-    return (
+    live = (
       <div className="stack" style={{ gap: 24 }}>
         <div className="row-between">
           <div className="season-head">
@@ -308,10 +317,8 @@ export default function Home() {
         <PickerView token={accessToken} wallet={wallet} onSeasonDay={handleSeasonDay} />
       </div>
     );
-  }
-
-  // Onboarding card.
-  return (
+  } else {
+    live = (
     <section className="card panel-narrow stack">
       <div>
         <p className="eyebrow">Get started</p>
@@ -334,5 +341,15 @@ export default function Home() {
       <div className="divider" />
       <Button variant="ghost" onClick={() => void logout()}>Sign out</Button>
     </section>
+  );
+  }
+
+  return (
+    <>
+      <div className="home-boot">
+        <LineupLoadingView />
+      </div>
+      <div className="home-live">{live}</div>
+    </>
   );
 }
