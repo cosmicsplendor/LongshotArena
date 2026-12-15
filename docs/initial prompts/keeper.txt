@@ -1,0 +1,110 @@
+Create a standalone `keeper/` directory at the repository root for off-chain resolution automation.
+
+The keeper should contain:
+
+- A main script that performs the pending daily or seasonal resolution.
+- A scheduled job that starts the keeper at the end of each Solana day.
+- Configuration for the Solana RPC endpoint, operator key, program ID, and API endpoints.
+- A structured logger for resolution, settlement, payout, and failure events.
+
+A Solana day starts at the configured `genesis_timestamp` and lasts 86,400 seconds. The current day ID is
+`floor((current Unix timestamp - genesis_timestamp) / 86,400)`. At the end of day `n`, resolve day `n`
+only after it has passed. Before resolving, generate the daily result, calculate the winner and Merkle
+root, publish the matching public dump, and submit the resolution transaction using the operator key.
+
+The keeper needs credentials and read access for both Redis and CoinGecko. Redis locked lineups are stored
+at `lineups:{dayId}:{username}:locked` and have the following data:
+
+```ts
+interface LockedLineup {
+  lockedAt: number;
+  settledPrice: number | null;
+  lineups: Array<{
+    slug: string;
+    initialPrice: number;
+    finalPrice: number | null;
+  }>;
+}
+```
+
+For a day's settlement, scan `lineups:{dayId}:*:locked`, fetch a deterministic set of final USD prices from
+CoinGecko, and score each player using the existing leaderboard rule:
+
+```text
+daily score = sum over 6 picks of (100 / 6) * (finalPrice / initialPrice)
+```
+
+Sort descending by score. Use `lockedAt` from the earliest locked timestamp, or the existing username
+tie-break behavior for settled boards, to make equal-score ordering deterministic. Store the settled
+entries at `dailyLb:{dayId}` and set each locked lineup's `finalPrice` values and settlement status
+after the final prices are applied. Do not overwrite an already settled day.
+
+Build the seasonal table cumulatively. The existing settled board is `seasonLb:{seasonId}`, and each
+player's season value is the sum of that player's settled daily scores across the season. When a daily
+table is resolved, update `seasonLb:{seasonId}` with the cumulative totals rather than replacing it
+with only that day's scores. Rewriting the key is the Redis backing for the monthly leaderboard.
+
+The end-of-day run should follow these stages:
+
+1. Read the program config and verify that the completed day has not already been resolved.
+2. Wait and return cleanly if the day boundary or required on-chain flag has not been reached.
+3. Lock in and score the day's Redis lineup entries.
+4. Build and publish `dailyLb:{dayId}`, then update `seasonLb:{seasonId}`.
+5. Build the daily Merkle root and public result data, then resolve the day through the operator key.
+6. When the day closes a season, run the same flow for `seasonLb:{seasonId}` and call monthly resolution
+   after all 30 daily periods in that season have resolved.
+
+The keeper must not request or submit an on-chain resolution too early. It should derive the current
+period from Solana genesis and clock state and check Redis settlement flags or on-chain counters before
+acting. A previous unresolved day or season is a retryable waiting state, not a resolution failure.
+
+The keeper must read on-chain state before acting, resolve periods strictly in order, and avoid
+skipping or duplicating resolutions. If the scheduled job misses a boundary, it should catch up by
+resolving the next unresolved period. When a period has no qualifying winner, it should submit a
+null resolution as required by the program.
+
+After successful settlement and on-chain resolution, run bounded Redis retention cleanup:
+
+- Delete `dailyLb:{dayId}` entries older than 30 completed days.
+- Delete `seasonLb:{seasonId}` entries older than 365 completed days, or 12 seasons.
+- Key cleanup is informational only and must not prevent a resolution or payout from completing.
+- Do not delete the source `lineups:{dayId}:{username}:locked` entries or on-chain resolution accounts
+  during the same cleanup unless they are covered by a separate explicit retention policy.
+
+The recommended free dump provider is GitHub Gists. Create one authenticated public gist per resolved
+period with the GitHub REST API, store the returned raw/public URL in the keeper logs and publication
+metadata, and delete the gist after the matching leaderboard retention period. GitHub Gists require a
+GitHub account and token with `gist` scope, expose public snapshots with stable IDs and raw URLs, support
+create/delete operations, and avoid third-party accountless data-host limits. Authenticated REST usage
+currently has a high enough normal limit for this low-frequency cron, and each gist file should remain
+below the 1 MB API content limit. Gists are not a replacement for the Solana Merkle root or on-chain
+resolution account: they are the public, reproducible source data used to construct and verify the root.
+Do not place the GitHub token in public environment variables, application routes, logs, or JSON data.
+
+Before publishing each Merkle root, canonicalize the exact leaderboard JSON and dump it to GitHub Gist.
+The dump must contain the period ID, period type, genesis timestamp, final coin prices, initial prices,
+each player's username, score, rank, and any data needed to reproduce the sorting and tie-breaking.
+For a daily resolution, dump `dailyLb:{dayId}` and construct the Merkle root from that exact canonical
+data. For a seasonal resolution, dump `seasonLb:{season}` and construct the Merkle root from that exact
+canonical cumulative table.
+
+Only submit the on-chain resolution after the dump has been created and its raw URL and content digest
+have been verified. Store the digest and public dump URL with the local resolution status and log them
+with the transaction signature. If dumping fails, do not submit a Merkle root: retry dumping and stop
+cleanly rather than putting an unverifiable root on chain.
+
+Apply matching dump retention: delete daily gists after 30 completed days and seasonal gists after 365
+completed days or 12 seasons. Cleanup failures must be logged but must not be retried indefinitely or
+allowed to block the next period. If retention removes a dump, retain the canonical digest and gist ID
+in keeper logs for audit metadata.
+
+The keeper should also handle RPC and transaction failures with bounded retries and clear logs,
+and verify that each submitted resolution was confirmed on-chain.
+
+For observability, log the day or season ID, stage, outcome, winner, amount, transaction signature,
+and retry count. Keep a separate status or log entry for Redis settlement and on-chain confirmation.
+Payout confirmation is not required by the keeper: the resolve instruction can make payout immediate
+or leave it pending. The payout state should be trusted only from the on-chain resolution account.
+Do not require the keeper to poll balances or a web2 payment hook, and do not assume that an absent
+poll window means a payout failed. A Redis or web2 notification hook is optional and must not block
+settlement or on-chain resolution.
