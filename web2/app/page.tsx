@@ -197,9 +197,6 @@ export default function Home() {
     } finally { setClaiming(false); }
   }
 
-  if (!ready) return <div className="loading" role="status" aria-label="Loading"><span className="spinner" aria-hidden="true" /></div>;
-  if (authenticated && profileLoading) return <div className="loading" role="status" aria-label="Loading"><span className="spinner" aria-hidden="true" /></div>;
-
   if (!authenticated) {
     return (
       <section className="hero">
@@ -208,8 +205,8 @@ export default function Home() {
           <h1>Six picks. <span className="glow">One shot.</span> Real prizes.</h1>
           <p className="lede">Build a lineup of six crypto assets every day. Highest portfolio return at resolution takes the USDC pot. Free forever.</p>
           <div className="cta-row">
-            <Button onClick={() => void signIn('google')} loading={signingIn === 'google'} loadingText="Opening Google…">Continue with Google</Button>
-            <Button variant="secondary" onClick={() => void signIn('twitter')} loading={signingIn === 'twitter'} loadingText="Opening X…">Continue with X</Button>
+            <Button onClick={() => void signIn('google')} loading={signingIn === 'google'} loadingText="Opening Google…" disabled={!ready}>Continue with Google</Button>
+            <Button variant="secondary" onClick={() => void signIn('twitter')} loading={signingIn === 'twitter'} loadingText="Opening X…" disabled={!ready}>Continue with X</Button>
             <Link href="/leaderboard" className="leaderboard-link cta-leaderboard-link">Leaderboard →</Link>
           </div>
           {status && <p className="status status-error" role="status" style={{ marginTop: 20 }}>{status.text}</p>}
@@ -249,6 +246,18 @@ export default function Home() {
     );
   }
 
+  if (profileLoading) {
+    return (
+      <section className="card panel-narrow stack" role="status" aria-label="Loading your lineup">
+        <p className="eyebrow">Welcome back</p>
+        <h2>Loading your lineup…</h2>
+        <p className="muted" style={{ marginTop: 6, fontSize: 14 }}>
+          Preparing your picks and wallet.
+        </p>
+      </section>
+    );
+  }
+
   // Fully onboarded.
   if (username && wallet && accessToken) {
     const photoUrl = user?.twitter?.profilePictureUrl ?? undefined;
@@ -257,7 +266,7 @@ export default function Home() {
       <div className="stack" style={{ gap: 24 }}>
         <div className="row-between">
           <div className="season-head">
-            <h2 style={{ margin: 0, fontSize: 'clamp(18px,2.5vw,24px)', textTransform: "uppercase", color: "#0FD283" }}>{seasonDay ?? ''}</h2>
+            <h2 style={{ margin: 0, fontSize: 'clamp(18px,2.5vw,24px)', textTransform: "uppercase", color: "#08a86b" }}>{seasonDay ?? ''}</h2>
           </div>
           <div className="header-account">
             <Link href="/leaderboard" className="leaderboard-link">Leaderboard →</Link>

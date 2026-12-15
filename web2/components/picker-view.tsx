@@ -139,11 +139,11 @@ export function PickerView({ token, wallet, onSeasonDay }: Props) {
 
   // Autosave the draft shortly after picks change.
   useEffect(() => {
-    if (loading || locked || locking) return;
+    if (loading || locked || locking || confirmingLock) return;
     if (JSON.stringify(picks) === lastSavedRef.current) return;
     const timer = setTimeout(() => { void persistPicks(picks); }, 500);
     return () => clearTimeout(timer);
-  }, [picks, loading, locked, locking, persistPicks]);
+  }, [picks, loading, locked, locking, confirmingLock, persistPicks]);
 
   // Close the lock confirmation with Escape.
   useEffect(() => {
@@ -156,15 +156,17 @@ export function PickerView({ token, wallet, onSeasonDay }: Props) {
   }, [confirmingLock, locking]);
 
   const addPick = useCallback((coin: CoinSummary) => {
+    if (locking || confirmingLock) return;
     if (picks.includes(coin.id)) return;
     if (picks.length >= SLOT_COUNT) { setStatus({ kind: 'error', text: 'You already have 6 picks. Remove one first.' }); return; }
     setCoinCache((c) => ({ ...c, [coin.id]: coin }));
     setPicks((p) => [...p, coin.id]);
-  }, [picks]);
+  }, [picks, locking, confirmingLock]);
 
   const removePick = useCallback((id: string) => {
+    if (locking || confirmingLock) return;
     setPicks((p) => p.filter((s) => s !== id));
-  }, []);
+  }, [locking, confirmingLock]);
 
   async function lockPicks() {
     if (picks.length !== SLOT_COUNT) {
@@ -230,7 +232,11 @@ export function PickerView({ token, wallet, onSeasonDay }: Props) {
 
       {/* Search trigger */}
       <div className="picker-search-row">
-        <button className="btn btn-secondary picker-search-btn" onClick={() => setShowSearch(true)}>
+        <button
+          className="btn btn-secondary picker-search-btn"
+          onClick={() => setShowSearch(true)}
+          disabled={locking || confirmingLock}
+        >
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
             <circle cx="6.5" cy="6.5" r="4.5" stroke="currentColor" strokeWidth="1.5" />
             <path d="M10 10L14 14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
@@ -252,6 +258,7 @@ export function PickerView({ token, wallet, onSeasonDay }: Props) {
                 className="lineup-slot lineup-slot-empty"
                 onClick={() => setShowSearch(true)}
                 aria-label={`Add pick ${i + 1}`}
+                disabled={locking || confirmingLock}
               >
                 <span className="slot-circle-empty" aria-hidden="true">+</span>
                 <span className="slot-symbol-empty">Empty</span>
@@ -269,6 +276,7 @@ export function PickerView({ token, wallet, onSeasonDay }: Props) {
                   className="slot-remove"
                   onClick={() => removePick(slug)}
                   aria-label={`Remove ${symbol}`}
+                  disabled={locking || confirmingLock}
                 >
                   <span aria-hidden="true">×</span>
                 </button>
