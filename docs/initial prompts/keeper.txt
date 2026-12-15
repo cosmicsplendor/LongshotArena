@@ -63,6 +63,30 @@ skipping or duplicating resolutions. If the scheduled job misses a boundary, it 
 resolving the next unresolved period. When a period has no qualifying winner, it should submit a
 null resolution as required by the program.
 
+Catch-up and missed-run behavior:
+
+- If several days are unresolved, process them sequentially, starting with the earliest unresolved
+  day. Continue only after each transaction is confirmed.
+- If a day has no locked lineup entries or no qualifying winner, submit that day as a null winner
+  with the zero/default public key and zero Merkle root, subject to the program's null-resolution
+  rules. Mark it resolved and continue to the next day.
+- If a missed day has a valid `dailyLb:{dayId}` and final settlement data, use that settled data
+  and the prices that were available at the end of that day. Reconstruct the Merkle root from the
+  exact retained canonical table instead of using the late current price.
+- If a missed day cannot be settled from end-of-day price data, do not fabricate or substitute a
+  late price. Mark the data as missing and wait for a deterministic replay source or resolve it
+  as a null day only if the operator has verified that no entries qualify.
+- A settlement that runs after a period boundary must not retroactively change the prize for a
+  period. Use the prize amount applicable at the end of that period; the keeper may not apply an
+  unrelated late pool value or future vault balance to the payout.
+- If the vault cannot fund the historical prize at that time, let the on-chain payout remain
+  pending as designed. Record the owed amount and transaction state, but do not retry the resolution
+  or make an additional on-chain payout call merely because a few minutes have passed.
+- Resolve a season only after all of its 30 sequential daily periods are confirmed. Missed seasons
+  must be caught up in season order, using their cumulative `seasonLb:{seasonId}` snapshots and
+  end-of-season prices. Do not resolve a later season or day until the preceding on-chain period
+  is confirmed.
+
 After successful settlement and on-chain resolution, run bounded Redis retention cleanup:
 
 - Delete `dailyLb:{dayId}` entries older than 30 completed days.

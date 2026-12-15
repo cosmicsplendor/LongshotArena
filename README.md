@@ -409,13 +409,12 @@ Fill in `.env.local` before starting the app:
   for Privy authentication
 - `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` for Redis-backed app
   state
-- Optional `COINGECKO_API_KEY` for higher CoinGecko API limits
+- `COINGECKO_API_KEY` for higher CoinGecko API limits
 - Solana RPC, USDC mint, program ID, Config PDA, and Vault ATA values for the
   target network
 
 The example environment is configured for the existing devnet deployment.
-In the Privy dashboard, enable Google and X/Twitter login and allow
-`http://localhost:3000` as an app origin.
+In the Privy dashboard, enable Google and X/Twitter login.
 
 Build and run the production bundle:
 
@@ -424,4 +423,37 @@ npm run build
 npm run start
 ```
 
-Keep `.env.local` private; never commit app secrets or private keypair files.
+## 12. Resolution keeper
+
+The standalone keeper in `keeper/` settles completed periods in order. GitHub
+Actions runs it every 15 minutes so it can catch up after a missed day boundary;
+`workflow_dispatch` is available for a manual run. The keeper derives the
+genesis timestamp, operator, and payout mint from the on-chain Config PDA and
+checks them against `keeper/config.example.json`.
+
+Before enabling the workflow, add these repository Actions secrets:
+
+- `KEEPER_RPC_URL`: RPC endpoint for the deployed network
+- `KEEPER_OPERATOR_PUBLIC_KEY` and `KEEPER_OPERATOR_SECRET_KEY`: the configured
+  operator address and its private key (base58 or Solana JSON array)
+- `KEEPER_REDIS_REST_URL` and `KEEPER_REDIS_REST_TOKEN`: read/write credentials
+  for the app's Upstash Redis database
+- `KEEPER_GITHUB_TOKEN`: GitHub token authorized to create and delete Gists
+- `KEEPER_COINGECKO_API_KEY`: CoinGecko key; it may be set to an empty value
+
+The checked-in `keeper/config.example.json` contains public devnet deployment
+values and environment-variable placeholders. For a different deployment,
+update the network, program, Config PDA, vault, mint, and token-program fields
+in a private copy at `keeper/config.json`, then run
+`npm install` and `npm test` from `keeper/`. The private config is ignored by
+Git. The example can also be edited for a non-devnet workflow, but never put
+operator credentials or API tokens into a committed file.
+
+The cron uses Solana finalized block time, not the GitHub runner's clock. Each
+run waits cleanly before a boundary and catches up sequentially when one or
+more periods are overdue. A resolution is submitted only after the canonical
+JSON dump has been published to a public Gist and its SHA-256 digest verified.
+Merkle leaves hash canonical ranked entries with domain separation; sorted
+adjacent hashes form each tree level, duplicating an unmatched final leaf.
+Keeper logs include the dump URL, digest, transaction signature, winner, and
+amount. No payout polling is performed.
