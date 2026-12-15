@@ -453,6 +453,10 @@ The cron uses Solana finalized block time, not the GitHub runner's clock. Each
 run waits cleanly before a boundary and catches up sequentially when one or
 more periods are overdue. A resolution is submitted only after the canonical
 JSON dump has been published to a public Gist and its SHA-256 digest verified.
+The configured daily and season prize base units are checked against the
+on-chain Config before the keeper acts. Coin prices are captured only during
+the configured post-boundary grace window; later catch-up requires persisted
+final prices and otherwise waits without resolving.
 Merkle leaves hash canonical ranked entries with domain separation; sorted
 adjacent hashes form each tree level, duplicating an unmatched final leaf.
 Keeper logs include the dump URL, digest, transaction signature, winner, and
