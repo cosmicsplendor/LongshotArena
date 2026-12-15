@@ -389,3 +389,39 @@ USDC mint: 4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU
 
 Do not publish private keypair JSON or seed phrases. Store mainnet admin,
 deployer, and operator credentials separately.
+
+## 11. Web app setup
+
+From the project root:
+
+```bash
+cd web2
+npm install
+cp .env.example .env.local
+npm run dev
+```
+
+Open <http://localhost:3000>.
+
+Fill in `.env.local` before starting the app:
+
+- `NEXT_PUBLIC_PRIVY_APP_ID`, `PRIVY_APP_SECRET`, and `PRIVY_VERIFICATION_KEY`
+  for Privy authentication
+- `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` for Redis-backed app
+  state
+- Optional `COINGECKO_API_KEY` for higher CoinGecko API limits
+- Solana RPC, USDC mint, program ID, Config PDA, and Vault ATA values for the
+  target network
+
+The example environment is configured for the existing devnet deployment.
+In the Privy dashboard, enable Google and X/Twitter login and allow
+`http://localhost:3000` as an app origin.
+
+Build and run the production bundle:
+
+```bash
+npm run build
+npm run start
+```
+
+Keep `.env.local` private; never commit app secrets or private keypair files.

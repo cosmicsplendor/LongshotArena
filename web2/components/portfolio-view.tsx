@@ -137,7 +137,7 @@ export function PortfolioView({ lockedAt, lineups, coins }: Props) {
       {/* Aggregate header */}
       <div className="portfolio-header">
         <div>
-          <div className="portfolio-label" style={{marginTop: 20}}>Today's portfolio value</div>
+          <div className="portfolio-label" style={{marginTop: 20}}>Today's portfolio value (Virtual USD)</div>
           <div className="portfolio-total">
             <span className="balance-value">${totalValue.toFixed(2)}</span>
             <span className={`pct pct-lg pct-${totalPct.tone}`}>
