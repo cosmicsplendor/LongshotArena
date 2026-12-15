@@ -11,7 +11,7 @@ Roadmap 1 | Gamification
 Roadmap 2 | Making Exploration of New Assets Easier and More Fun
 - Display price chart on search item card on click
 - AI maintained bite sized page per token available that updates periodically for rigorous types
-- Tinder styled token swiping of token trading card based on it's history with stats like volatility, fun way to take your pick for those to whom searching feels like a chore
+- Tinder styled swiping of token trading card with stats like volatility, fun way to take your pick for those to whom searching feels like a chore
 
 
 Roadmap 3 | More Trustless Design and Auditably Fair Process & Settlement
