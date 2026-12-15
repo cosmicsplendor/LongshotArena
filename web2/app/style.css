@@ -2333,6 +2333,67 @@ html[data-theme="dark"] .lb-row-me .lb-rank {
   }
 }
 
+.lb-foot {
+  margin: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+
+/* ---------- Public result dumps ---------- */
+
+.dump-table-wrap {
+  overflow-x: auto;
+}
+
+.dump-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.dump-table th,
+.dump-table td {
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.dump-table th {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.dump-table tbody tr:last-child td {
+  border-bottom-color: transparent;
+}
+
+.dump-date {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.dump-period {
+  font-family: var(--mono);
+  color: var(--text-2);
+}
+
+.dump-links {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 13px;
+}
+
+.dump-digest code {
+  font-size: 12px;
+}
+
 /* ---------- Dashboard overall ---------- */
 
 .dashboard {

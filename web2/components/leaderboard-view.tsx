@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePrivy } from '@privy-io/react-auth';
 import type { LeaderboardResponse } from '@/lib/types';
@@ -182,6 +183,10 @@ export function LeaderboardView() {
           )}
         </>
       )}
+
+      <p className="lb-foot">
+        <Link className="icon-link" href="/dumps">Archived result dumps →</Link>
+      </p>
     </section>
   );
 }

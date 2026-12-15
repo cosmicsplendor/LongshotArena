@@ -73,3 +73,23 @@ export interface LeaderboardResponse {
   me: { rank: number; username: string; value: number } | null;
   notice?: 'season-just-started';
 }
+
+/** One published result dump: the Gist the on-chain Merkle root commits to. */
+export interface DumpRecord {
+  type: 'daily' | 'season';
+  periodId: number;
+  /** ISO date (YYYY-MM-DD) of the period start. */
+  date: string;
+  boundary: number;
+  gistId: string;
+  /** Public Gist page. */
+  publicUrl: string;
+  /** Raw canonical JSON. */
+  rawUrl: string;
+  digest: string;
+  publishedAt?: string;
+}
+
+export interface DumpsResponse {
+  dumps: DumpRecord[];
+}
