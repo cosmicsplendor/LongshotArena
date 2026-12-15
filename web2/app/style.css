@@ -587,13 +587,14 @@ html[data-theme="dark"] .ls-guide {
   display: inline-block;
   border-radius: 8px;
   background: linear-gradient(
-    90deg,
-    var(--border) 25%,
-    color-mix(in srgb, var(--border-2) 60%, transparent) 50%,
-    var(--border) 75%
+    105deg,
+    var(--border) 20%,
+    color-mix(in srgb, var(--border-2) 75%, var(--bg-2)) 35%,
+    color-mix(in srgb, var(--border-2) 35%, var(--bg-2)) 50%,
+    var(--border) 65%
   );
-  background-size: 200% 100%;
-  animation: loading-sheen 1.8s ease-in-out infinite;
+  background-size: 280% 100%;
+  animation: loading-sheen 1.1s linear infinite;
 }
 
 .loading-season {
@@ -653,8 +654,8 @@ html[data-theme="dark"] .ls-guide {
 }
 
 @keyframes loading-sheen {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
 }
 
 /* ---------- Forms ---------- */
