@@ -11,3 +11,4 @@ target
 scripts/deployer/target
 test-ledger
 **/*.rs.bk
+**/.screenshots/
