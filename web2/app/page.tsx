@@ -285,7 +285,10 @@ export default function Home() {
             </path>
             <circle className="ls-base" cx="44" cy="340" r="4" />
             <g transform="translate(358 92)">
-              <circle className="ls-pulse" r="30" />
+              <circle className="ls-pulse" r="30">
+                <animate attributeName="opacity" dur="3.4s" begin="0s" repeatCount="indefinite" calcMode="linear" values="0;0;0.85;0" keyTimes="0;0.82;0.86;1" />
+                <animate attributeName="r" dur="3.4s" begin="0s" repeatCount="indefinite" calcMode="linear" values="30;30;48" keyTimes="0;0.82;1" />
+              </circle>
               <circle className="ls-ring ls-ring-1" r="30" />
               <circle className="ls-ring ls-ring-2" r="19" />
               <circle className="ls-ring ls-ring-3" r="9" />

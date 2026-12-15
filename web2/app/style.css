@@ -390,20 +390,11 @@ html[data-privy="1"]:not([data-privy-ready]) .home-live { display: none; }
   stroke: var(--accent);
   stroke-width: 2;
   opacity: 0;
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: ls-pulse 3.4s ease-out infinite;
 }
 
 /* Dark mode: brighter hint lines. */
 html[data-theme="dark"] .ls-guide {
   stroke: color-mix(in srgb, var(--accent) 32%, transparent);
-}
-
-@keyframes ls-pulse {
-  0%, 78% { opacity: 0; transform: scale(0.5); }
-  86% { opacity: 0.85; }
-  100% { opacity: 0; transform: scale(1.6); }
 }
 
 @keyframes spin {
@@ -947,7 +938,8 @@ html[data-theme="dark"] .icon-link {
     opacity: 1 !important;
   }
 
-  .ls-dot {
+  .ls-dot,
+  .ls-pulse {
     display: none;
   }
 
