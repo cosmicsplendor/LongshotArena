@@ -167,6 +167,7 @@ export default function Home() {
   const { ready, authenticated, user, getAccessToken, logout } = usePrivy();
   const { wallets } = useSolanaWallets();
   const { createWallet } = useCreateWallet();
+  const heroRef = useRef<SVGSVGElement>(null);
   const [username, setUsername] = useState<string | null>(null);
   const [wallet, setWallet] = useState<string | null>(null);
   const [accessToken, setAccessToken] = useState<string | null>(null);
@@ -190,6 +191,74 @@ export default function Home() {
   });
 
   const handleSeasonDay = useCallback((label: string) => setSeasonDay(label), []);
+
+  useEffect(() => {
+    const svg = heroRef.current;
+    if (!svg) return;
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const trail = svg.querySelector<SVGPathElement>('.ls-arc');
+    const path = svg.querySelector<SVGPathElement>('.ls-guide');
+    const dot = svg.querySelector<SVGCircleElement>('.ls-dot');
+    const pulse = svg.querySelector<SVGCircleElement>('.ls-pulse');
+    if (!trail || !path || !dot || !pulse) return;
+
+    if (reducedMotion.matches) {
+      trail.style.strokeDasharray = '1';
+      trail.style.strokeDashoffset = '0';
+      trail.style.opacity = '1';
+      dot.style.display = 'none';
+      pulse.style.display = 'none';
+      return;
+    }
+
+    let frame = 0;
+    const duration = 3400;
+    const impact = 0.82;
+    const length = path.getTotalLength();
+    const startTime = performance.now();
+
+    trail.style.strokeDasharray = '0 1';
+    trail.style.strokeDashoffset = '0';
+    trail.style.opacity = '1';
+    dot.style.transform = 'translate(44px, 340px)';
+    dot.style.opacity = '1';
+    pulse.style.opacity = '0';
+    pulse.setAttribute('r', '30');
+
+    const animate = (time: number) => {
+      const elapsed = Math.max(0, time - startTime);
+      const cycle = elapsed % duration;
+      const progress = cycle / duration;
+      const shotProgress = progress < impact ? progress / impact : 1;
+      const point = path.getPointAtLength(length * shotProgress);
+
+      trail.style.strokeDasharray = `${shotProgress} 1`;
+      trail.style.strokeDashoffset = '0';
+      trail.style.opacity = progress > impact
+        ? String(Math.max(0, 1 - (progress - impact) / (1 - impact)))
+        : '1';
+
+      dot.style.transform = `translate(${point.x}px, ${point.y}px)`;
+      dot.style.opacity = progress > impact
+        ? String(Math.max(0, 1 - (progress - impact) / (1 - impact)))
+        : '1';
+
+      if (progress < impact) {
+        pulse.style.opacity = '0';
+        pulse.setAttribute('r', '30');
+      } else {
+        const rippleProgress = (progress - impact) / (1 - impact);
+        pulse.style.opacity = String(Math.max(0, 0.85 * (1 - rippleProgress)));
+        pulse.setAttribute('r', String(30 + rippleProgress * 18));
+      }
+
+      frame = window.requestAnimationFrame(animate);
+    };
+
+    frame = window.requestAnimationFrame(animate);
+    return () => window.cancelAnimationFrame(frame);
+  }, [authenticated]);
 
   useEffect(() => {
     if (!ready) return;
@@ -269,7 +338,7 @@ export default function Home() {
           </div>
         </div>
         <div className="hero-art" aria-hidden="true">
-          <svg className="longshot" viewBox="0 0 400 400">
+          <svg ref={heroRef} className="longshot" viewBox="0 0 400 400">
             <defs>
               <linearGradient id="lsTrail" x1="0" y1="1" x2="1" y2="0">
                 <stop offset="0%" className="ls-stop-1" />
@@ -279,25 +348,16 @@ export default function Home() {
             </defs>
             <line className="ls-baseline" x1="44" y1="352" x2="360" y2="352" />
             <path className="ls-guide" d="M 44 340 C 130 20 275 15 358 92" />
-            <path className="ls-arc" pathLength={1} stroke="url(#lsTrail)" d="M 44 340 C 130 20 275 15 358 92">
-              <animate attributeName="stroke-dashoffset" dur="3.4s" begin="0s" repeatCount="indefinite" calcMode="linear" values="1;0;0" keyTimes="0;0.82;1" />
-              <animate attributeName="opacity" dur="3.4s" begin="0s" repeatCount="indefinite" calcMode="linear" values="1;1;0" keyTimes="0;0.82;1" />
-            </path>
+            <path className="ls-arc" pathLength={1} stroke="url(#lsTrail)" d="M 44 340 C 130 20 275 15 358 92" />
             <circle className="ls-base" cx="44" cy="340" r="4" />
             <g transform="translate(358 92)">
-              <circle className="ls-pulse" r="30">
-                <animate attributeName="opacity" dur="3.4s" begin="0s" repeatCount="indefinite" calcMode="linear" values="0;0;0.85;0" keyTimes="0;0.82;0.86;1" />
-                <animate attributeName="r" dur="3.4s" begin="0s" repeatCount="indefinite" calcMode="linear" values="30;30;48" keyTimes="0;0.82;1" />
-              </circle>
+              <circle className="ls-pulse" r="30" />
               <circle className="ls-ring ls-ring-1" r="30" />
               <circle className="ls-ring ls-ring-2" r="19" />
               <circle className="ls-ring ls-ring-3" r="9" />
               <circle className="ls-bull" r="3.5" />
             </g>
-            <circle className="ls-dot" r="5">
-              <animateMotion dur="3.4s" begin="0s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.82;1" path="M 44 340 C 130 20 275 15 358 92" />
-              <animate attributeName="opacity" dur="3.4s" begin="0s" repeatCount="indefinite" calcMode="linear" values="0;1;1;0" keyTimes="0;0.1;0.82;1" />
-            </circle>
+            <circle className="ls-dot" r="5" />
           </svg>
         </div>
       </section>
