@@ -712,6 +712,7 @@ html[data-theme="dark"] .ls-guide {
   justify-content: flex-end;
   gap: 14px;
   margin-left: auto;
+  transform: translateX(-20px);
 }
 
 .season-head {
@@ -2422,27 +2423,85 @@ html[data-theme="dark"] .lb-row-me .lb-rank {
 
 @media (max-width: 520px) {
   .dash-prizes {
-    gap: 12px 18px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0;
+  }
+  .dash-prize-block {
+    min-width: 0;
+  }
+  .dash-prize-block + .dash-prize-block {
+    padding-left: 18px;
+    text-align: right;
   }
   .dash-prize {
-    font-size: 22px;
+    font-size: 15px;
+    line-height: 1.25;
+    letter-spacing: 0;
   }
   .dash-prize small {
-    display: block;
-    margin-top: 5px;
+    display: inline;
+    margin-left: 4px;
+    font-size: 11px;
+  }
+  .dash-label {
+    font-size: 10px;
   }
   .header-account {
     gap: 10px;
   }
   .dash-header {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto auto auto;
+    gap: 0;
+    padding: 22px 20px 16px;
+  }
+  .dash-main {
+    grid-column: 1 / 3;
+    grid-row: 1;
+    width: 100%;
+    padding: 0 0 14px;
+    border-bottom: 1px solid var(--border-2);
   }
   .dash-secondary {
-    align-self: flex-end;
+    grid-column: 1 / 3;
+    grid-row: 2;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0;
+    width: 100%;
+    padding: 14px 0 12px;
+    align-self: stretch;
+    justify-content: stretch;
+  }
+  .dash-meta {
+    min-width: 0;
+  }
+  .dash-meta + .dash-meta {
+    padding-left: 18px;
+    text-align: right;
+  }
+  .dash-meta-value {
+    font-size: 14px;
+    line-height: 1.25;
   }
   .dash-countdown {
-    align-items: flex-start;
+    grid-column: 1 / 3;
+    grid-row: 3;
+    width: 100%;
+    align-items: stretch;
+    border-top: 1px solid var(--border-2);
+  }
+  .countdown {
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 10px;
+  }
+  .countdown-clock {
+    font-size: 15px;
   }
   .lineup-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
