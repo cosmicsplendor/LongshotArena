@@ -8,7 +8,7 @@ interface Props {
   disabledIds: string[];
 }
 
-type Tab = 'trending' | 'results';
+type Tab = 'trending' | 'results' | 'sponsored';
 
 function formatPrice(value: number): string {
   if (!Number.isFinite(value)) return '—';
@@ -104,8 +104,12 @@ export function SearchModal({ onSelect, onClose, disabledIds }: Props) {
   const [tab, setTab] = useState<Tab>('trending');
   const [gainers, setGainers] = useState<CoinSummary[]>([]);
   const [losers, setLosers] = useState<CoinSummary[]>([]);
+  const [sponsored, setSponsored] = useState<CoinSummary[]>([]);
   const [trendingLoading, setTrendingLoading] = useState(true);
   const [trendingError, setTrendingError] = useState(false);
+  const [sponsoredLoading, setSponsoredLoading] = useState(false);
+  const [sponsoredLoaded, setSponsoredLoaded] = useState(false);
+  const [sponsoredError, setSponsoredError] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestIdRef = useRef(0);
@@ -135,6 +139,28 @@ export function SearchModal({ onSelect, onClose, disabledIds }: Props) {
     })();
     return () => { cancelled = true; };
   }, []);
+
+  useEffect(() => {
+    if (tab !== 'sponsored' || sponsoredLoaded) return;
+    let cancelled = false;
+    setSponsoredLoading(true);
+    setSponsoredError(false);
+    void (async () => {
+      try {
+        const res = await fetch('/api/coins/sponsored');
+        if (!res.ok) throw new Error('Failed to load sponsored coins.');
+        const data = await res.json() as { coins?: CoinSummary[] };
+        if (cancelled) return;
+        setSponsored(data.coins ?? []);
+        setSponsoredLoaded(true);
+      } catch {
+        if (!cancelled) setSponsoredError(true);
+      } finally {
+        if (!cancelled) setSponsoredLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [tab, sponsoredLoaded]);
 
   const search = useCallback(async (q: string) => {
     if (!q.trim()) {
@@ -213,6 +239,15 @@ export function SearchModal({ onSelect, onClose, disabledIds }: Props) {
             <button
               type="button"
               role="tab"
+              aria-selected={tab === 'sponsored'}
+              className={`tab-btn${tab === 'sponsored' ? ' tab-active' : ''}`}
+              onClick={() => setTab('sponsored')}
+            >
+              Sponsored
+            </button>
+            <button
+              type="button"
+              role="tab"
               aria-selected={tab === 'results'}
               className={`tab-btn${tab === 'results' ? ' tab-active' : ''}`}
               onClick={() => setTab('results')}
@@ -244,6 +279,22 @@ export function SearchModal({ onSelect, onClose, disabledIds }: Props) {
                   }
                 </div>
               </>
+            )
+          ) : tab === 'sponsored' ? (
+            sponsoredLoading ? (
+              <div className="modal-empty"><span className="spinner" aria-hidden="true" /></div>
+            ) : sponsoredError ? (
+              <div className="modal-empty hint">Couldn&apos;t load sponsored coins.</div>
+            ) : sponsored.length === 0 ? (
+              <div className="modal-empty hint">No sponsored coins right now.</div>
+            ) : (
+              <CoinList
+                coins={sponsored}
+                disabledIds={disabledIds}
+                expandedId={expandedId}
+                onExpand={toggleExpand}
+                onPick={handlePick}
+              />
             )
           ) : (
             <>
