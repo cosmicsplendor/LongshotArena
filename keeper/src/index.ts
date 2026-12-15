@@ -103,6 +103,11 @@ interface Publication {
   publicUrl: string;
   rawUrl: string;
   digest: string;
+  periodType: PeriodType;
+  periodId: number;
+  boundary: number;
+  periodStart: string;
+  publishedAt: string;
   removed?: boolean;
   cleanupAttempted?: boolean;
 }
@@ -396,6 +401,10 @@ function digest(content: string): string {
   return createHash('sha256').update(content).digest('hex');
 }
 
+function isoDay(seconds: number): string {
+  return new Date(seconds * 1000).toISOString().slice(0, 10);
+}
+
 async function githubRequest(
   config: KeeperConfig,
   route: string,
@@ -440,16 +449,21 @@ async function publish(
   type: PeriodType,
   periodId: number,
   canonicalDump: string,
+  boundary: number,
 ): Promise<Publication> {
   if (Buffer.byteLength(canonicalDump, 'utf8') >= 1_000_000) {
     throw new Error(`Canonical ${type} ${periodId} dump exceeds the GitHub Gist content limit`);
   }
+  const spanDays = type === 'daily' ? 1 : config.daysPerSeason;
+  const periodStart = isoDay(boundary - spanDays * config.secondsPerDay);
   const publicationKey = `keeper:publication:${type}:${periodId}`;
+  const dateKey = `keeper:dump:${type}:date:${periodStart}`;
   const existing = await redis.get<Publication>(publicationKey);
   const expectedDigest = digest(canonicalDump);
   if (existing) {
     if (existing.digest !== expectedDigest) throw new Error(`Canonical ${type} ${periodId} data changed after publication`);
     await verifyRawGist(config, existing.rawUrl, expectedDigest);
+    await redis.set(dateKey, existing);
     return existing;
   }
 
@@ -487,9 +501,24 @@ async function publish(
     publicUrl: gist.html_url,
     rawUrl,
     digest: expectedDigest,
+    periodType: type,
+    periodId,
+    boundary,
+    periodStart,
+    publishedAt: new Date().toISOString(),
   };
   await redis.set(publicationKey, publication);
-  log('dump-published', { type, periodId, outcome: 'success', gistId: gist.id, publicUrl: gist.html_url, digest: expectedDigest });
+  await redis.set(dateKey, publication);
+  log('dump-published', {
+    type,
+    periodId,
+    outcome: 'success',
+    gistId: gist.id,
+    publicUrl: gist.html_url,
+    digest: expectedDigest,
+    periodStart,
+    dateKey,
+  });
   return publication;
 }
 
@@ -1026,6 +1055,9 @@ async function cleanupGists(
           throw new Error(`GitHub gist deletion returned HTTP ${response.status}`);
         }
         await redis.set(key, { ...publication, removed: true, cleanupAttempted: true });
+        if (publication.periodStart) {
+          await redis.del(`keeper:dump:${type}:date:${publication.periodStart}`).catch(() => undefined);
+        }
         log('retention-cleanup', {
           type,
           periodId: id,
@@ -1094,7 +1126,8 @@ async function resolveSeasonPeriod(
     entries: season.entries,
   };
   const canonicalDump = canonicalJson(seasonDump);
-  const publication = await publish(config, redis, 'season', seasonId, canonicalDump);
+  const seasonBoundary = genesisTimestamp + seasonId * config.daysPerSeason * config.secondsPerDay;
+  const publication = await publish(config, redis, 'season', seasonId, canonicalDump, seasonBoundary);
   const root = season.entries.length
     ? merkleRoot('season', seasonId, genesisTimestamp, season.entries)
     : Buffer.alloc(32);
@@ -1239,7 +1272,8 @@ async function run(): Promise<void> {
         entries: settlement.entries,
       };
       const canonicalDump = canonicalJson(dump);
-      const publication = await publish(config, redis, 'daily', dayId, canonicalDump);
+      const dailyBoundary = onchain.genesisTimestamp + (dayId + 1) * config.secondsPerDay;
+      const publication = await publish(config, redis, 'daily', dayId, canonicalDump, dailyBoundary);
       const dailyRoot = settlement.entries.length
         ? merkleRoot('daily', dayId, onchain.genesisTimestamp, settlement.entries)
         : Buffer.alloc(32);

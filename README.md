@@ -465,5 +465,8 @@ persisted price source and the published dump. Beyond
 waits without resolving.
 Merkle leaves hash canonical ranked entries with domain separation; sorted
 adjacent hashes form each tree level, duplicating an unmatched final leaf.
-Keeper logs include the dump URL, digest, transaction signature, winner, and
-amount. No payout polling is performed.
+Each published dump is recorded in Redis under `keeper:publication:{type}:{id}`
+and mirrored under a date-addressed key `keeper:dump:{type}:date:{periodStart}`
+so the Gist ID, public/raw URLs, digest, and period metadata can be looked up by
+period ID or by start date. Keeper logs include the dump URL, digest,
+transaction signature, winner, and amount. No payout polling is performed.
