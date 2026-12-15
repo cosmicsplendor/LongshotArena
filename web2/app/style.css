@@ -940,7 +940,15 @@ html[data-theme="dark"] .icon-link {
   color: var(--accent-deep);
 }
 
+.dash-vault-link:hover small {
+  color: var(--accent-deep);
+}
+
 html[data-theme="dark"] .dash-vault-link:hover {
+  color: var(--accent);
+}
+
+html[data-theme="dark"] .dash-vault-link:hover small {
   color: var(--accent);
 }
 
