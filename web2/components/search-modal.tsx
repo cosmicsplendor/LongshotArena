@@ -210,7 +210,7 @@ export function SearchModal({ onSelect, onClose, disabledIds }: Props) {
   }, [onSelect, onClose]);
 
   return (
-    <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal aria-label="Search tokens">
+    <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal aria-label="Search Assets">
       <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <h3>Find a token</h3>

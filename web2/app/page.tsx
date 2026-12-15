@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useLogin, usePrivy } from '@privy-io/react-auth';
 import { useSolanaWallets, useCreateWallet } from '@privy-io/react-auth/solana';
 import { Button } from '@/components/button';
@@ -47,6 +48,9 @@ function AvatarMenu({ username, photoUrl, userId, onLogout }: {
   const [open, setOpen] = useState(false);
   const [photoFailed, setPhotoFailed] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  const [dropdownPosition, setDropdownPosition] = useState({ top: 52, right: 12 });
 
   useEffect(() => {
     setPhotoFailed(false);
@@ -54,23 +58,56 @@ function AvatarMenu({ username, photoUrl, userId, onLogout }: {
 
   useEffect(() => {
     if (!open) return;
-    const handler = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    const positionDropdown = () => {
+      const rect = buttonRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      setDropdownPosition({
+        top: rect.bottom + 8,
+        right: Math.max(12, document.documentElement.clientWidth - rect.right),
+      });
+    };
+    positionDropdown();
+    window.addEventListener('resize', positionDropdown);
+    window.addEventListener('scroll', positionDropdown, true);
+    const handler = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (
+        ref.current &&
+        !ref.current.contains(target) &&
+        dropdownRef.current &&
+        !dropdownRef.current.contains(target)
+      ) setOpen(false);
+    };
     document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
+    return () => {
+      document.removeEventListener('mousedown', handler);
+      window.removeEventListener('resize', positionDropdown);
+      window.removeEventListener('scroll', positionDropdown, true);
+    };
   }, [open]);
 
   const showPhoto = Boolean(photoUrl) && !photoFailed;
 
   return (
     <div className="avatar-menu" ref={ref}>
-      <button type="button" className="avatar-btn" onClick={() => setOpen((o) => !o)} aria-label="Account menu" aria-haspopup="menu" aria-expanded={open}>
+      <button ref={buttonRef} type="button" className="avatar-btn" onClick={() => setOpen((o) => !o)} aria-label="Account menu" aria-haspopup="menu" aria-expanded={open}>
         {showPhoto
           ? <img src={photoUrl} alt="" width={36} height={36} style={{ borderRadius: '50%', display: 'block' }} onError={() => setPhotoFailed(true)} />
           : <GradientAvatar seed={userId} size={36} letter={username.charAt(0).toUpperCase()} />
         }
       </button>
-      {open && (
-        <div className="avatar-dropdown" role="menu">
+      {open && typeof document !== 'undefined' && createPortal(
+        <div
+          ref={dropdownRef}
+          className="avatar-dropdown"
+          role="menu"
+          style={{
+            position: 'fixed',
+            top: dropdownPosition.top,
+            right: dropdownPosition.right,
+            zIndex: 1000,
+          }}
+        >
           <div className="avatar-dropdown-info">
             <span className="avatar-dropdown-name">@{username}</span>
           </div>
@@ -78,7 +115,8 @@ function AvatarMenu({ username, photoUrl, userId, onLogout }: {
           <button type="button" className="avatar-dropdown-item" role="menuitem" onClick={() => { setOpen(false); onLogout(); }}>
             Sign out
           </button>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

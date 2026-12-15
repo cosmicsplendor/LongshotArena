@@ -1211,6 +1211,7 @@ html[data-theme="dark"] .pct-up { color: var(--accent); }
 
 .avatar-menu {
   position: relative;
+  z-index: 70;
 }
 
 .avatar-btn {
@@ -1240,11 +1241,8 @@ html[data-theme="dark"] .pct-up { color: var(--accent); }
 }
 
 .avatar-dropdown {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  z-index: 60;
-  min-width: 180px;
+  min-width: 200px;
+  max-width: calc(100vw - 24px);
   padding: 6px;
   display: grid;
   gap: 2px;
