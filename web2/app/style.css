@@ -353,7 +353,6 @@ html[data-privy="1"]:not([data-privy-ready]) .home-live { display: none; }
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
   filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 60%, transparent));
-  animation: ls-draw 3.4s linear infinite;
 }
 
 .ls-base {
@@ -399,12 +398,6 @@ html[data-privy="1"]:not([data-privy-ready]) .home-live { display: none; }
 /* Dark mode: brighter hint lines. */
 html[data-theme="dark"] .ls-guide {
   stroke: color-mix(in srgb, var(--accent) 32%, transparent);
-}
-
-@keyframes ls-draw {
-  0% { stroke-dashoffset: 1; }
-  82% { stroke-dashoffset: 0; opacity: 1; }
-  100% { stroke-dashoffset: 0; opacity: 0; }
 }
 
 @keyframes ls-pulse {
@@ -950,7 +943,8 @@ html[data-theme="dark"] .icon-link {
 
   /* Show a still frame: the trail fully drawn, no travelling shot. */
   .ls-arc {
-    stroke-dashoffset: 0;
+    stroke-dashoffset: 0 !important;
+    opacity: 1 !important;
   }
 
   .ls-dot {

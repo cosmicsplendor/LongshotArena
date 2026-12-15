@@ -279,7 +279,10 @@ export default function Home() {
             </defs>
             <line className="ls-baseline" x1="44" y1="352" x2="360" y2="352" />
             <path className="ls-guide" d="M 44 340 C 130 20 275 15 358 92" />
-            <path className="ls-arc" pathLength={1} stroke="url(#lsTrail)" d="M 44 340 C 130 20 275 15 358 92" />
+            <path className="ls-arc" pathLength={1} stroke="url(#lsTrail)" d="M 44 340 C 130 20 275 15 358 92">
+              <animate attributeName="stroke-dashoffset" dur="3.4s" begin="0s" repeatCount="indefinite" calcMode="linear" values="1;0;0" keyTimes="0;0.82;1" />
+              <animate attributeName="opacity" dur="3.4s" begin="0s" repeatCount="indefinite" calcMode="linear" values="1;1;0" keyTimes="0;0.82;1" />
+            </path>
             <circle className="ls-base" cx="44" cy="340" r="4" />
             <g transform="translate(358 92)">
               <circle className="ls-pulse" r="30" />
@@ -289,8 +292,8 @@ export default function Home() {
               <circle className="ls-bull" r="3.5" />
             </g>
             <circle className="ls-dot" r="5">
-              <animateMotion dur="3.4s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.82;1" path="M 44 340 C 130 20 275 15 358 92" />
-              <animate attributeName="opacity" dur="3.4s" repeatCount="indefinite" calcMode="linear" values="0;1;1;0" keyTimes="0;0.1;0.82;1" />
+              <animateMotion dur="3.4s" begin="0s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.82;1" path="M 44 340 C 130 20 275 15 358 92" />
+              <animate attributeName="opacity" dur="3.4s" begin="0s" repeatCount="indefinite" calcMode="linear" values="0;1;1;0" keyTimes="0;0.1;0.82;1" />
             </circle>
           </svg>
         </div>
