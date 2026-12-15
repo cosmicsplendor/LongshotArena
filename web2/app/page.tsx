@@ -122,6 +122,48 @@ function AvatarMenu({ username, photoUrl, userId, onLogout }: {
   );
 }
 
+function LineupLoadingView() {
+  return (
+    <div className="dashboard stack lineup-loading" aria-busy="true" aria-label="Loading your lineup">
+      <div className="row-between">
+        <div className="season-head">
+          <span className="loading-block loading-season" aria-hidden="true" />
+        </div>
+        <div className="header-account lineup-loading-account" aria-hidden="true">
+          <span className="loading-block loading-leaderboard" />
+          <span className="loading-avatar" />
+        </div>
+      </div>
+
+      <div className="lineup-loading-toolbar">
+        <span className="btn btn-secondary picker-search-btn lineup-loading-search" aria-hidden="true">
+          <span className="loading-block loading-search-icon" />
+          <span className="loading-block loading-search-text" />
+        </span>
+        <span className="loading-block loading-picks" aria-hidden="true" />
+      </div>
+
+      <div className="lineup-grid" aria-hidden="true">
+        {Array.from({ length: 6 }, (_, i) => (
+          <div key={i} className="lineup-slot lineup-slot-empty lineup-loading-slot">
+            <span className="loading-slot-logo" />
+            <span className="loading-block loading-slot-text" />
+          </div>
+        ))}
+      </div>
+
+      <div className="lineup-foot lineup-loading-foot" aria-hidden="true">
+        <span className="loading-block loading-rules" />
+      </div>
+      <div className="picker-actions" aria-hidden="true">
+        <span className="btn btn-primary lineup-loading-action">
+          <span className="loading-block loading-action-text" />
+        </span>
+      </div>
+    </div>
+  );
+}
+
 export default function Home() {
   const { ready, authenticated, user, getAccessToken, logout } = usePrivy();
   const { wallets } = useSolanaWallets();
@@ -246,17 +288,7 @@ export default function Home() {
     );
   }
 
-  if (profileLoading) {
-    return (
-      <section className="card panel-narrow stack" role="status" aria-label="Loading your lineup">
-        <p className="eyebrow">Welcome back</p>
-        <h2>Loading your lineup…</h2>
-        <p className="muted" style={{ marginTop: 6, fontSize: 14 }}>
-          Preparing your picks and wallet.
-        </p>
-      </section>
-    );
-  }
+  if (profileLoading || (!username && !wallet && !accessToken)) return <LineupLoadingView />;
 
   // Fully onboarded.
   if (username && wallet && accessToken) {
