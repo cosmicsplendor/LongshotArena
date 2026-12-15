@@ -3,9 +3,9 @@ Roadmap 1 | Gamification
 - Bar race visualization that replays a bar chart race of top 10 places from daily and season leaderboards, fun way to look at how leaderboard got to the current state
 - Dedicated stats page that summarizes player's patterns and performance history, unique tokens picked, most frequent and more
 - NFT rewards for long tail freak scenarios that users might experience, such as winning or even losing streaks, rare enough to mean something and valuable once we can make these provably verifiable and impossible to forge even by the operator without getting caught. Rewarding users that stumble across insane scenarios. Need brainstorm things but a few:
-    1. A perpetual sandbox unlocked by an NFT that is minted only when the protocol has funded its prize. The holder wins the $1,000 held in the vault when their virtual $100 falls to $10.
-    2. An nft is handed out to sb that wins the season twice in a row, and are given a bot that mirrors their in-game trade for the next season. Whatever the bot makes is theirs.
-    ... will be more nfts
+    1. A perpetual sandbox unlocked by an NFT that is minted only when the protocol has funded its prize. The holder wins the $1,000 held in the vault when their virtual $100 falls to $10. Peak absurdity.
+    2. An nft is handed out to sb that wins the season twice in a row, and are given a bot that mirrors their in-game trade for the next season. Whatever the bot makes is theirs - a mirror trading hook.
+    ... will be more unhinged nfts, stuffs that lores are made of
 
 
 Roadmap 2 | Making Exploration of New Assets Easier and More Fun
