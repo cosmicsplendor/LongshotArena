@@ -5,10 +5,19 @@ import type { LeaderboardResponse } from '@/lib/types';
 
 type Scope = 'daily' | 'season';
 
+/** Every player starts a day with $100 virtual, so this is the break-even mark. */
+const STARTING_VALUE = 100;
+
 const SCOPES: { id: Scope; label: string }[] = [
   { id: 'daily', label: 'Daily' },
   { id: 'season', label: 'Monthly' },
 ];
+
+function pctInfo(value: number) {
+  const pct = Number((((value - STARTING_VALUE) / STARTING_VALUE) * 100).toFixed(2));
+  if (pct === 0) return { text: '0.00%', tone: 'pct-neutral' };
+  return { text: `${pct > 0 ? '+' : '-'}${Math.abs(pct).toFixed(2)}%`, tone: pct > 0 ? 'pct-up' : 'pct-down' };
+}
 
 function caption(board: LeaderboardResponse): string {
   if (board.notice === 'season-just-started') return 'Season just started — showing today’s live board.';
@@ -103,6 +112,9 @@ export function LeaderboardView() {
   const board = boards[scope];
   const meta = boards.daily ?? boards.season;
   const showSpinner = loading && !board;
+  // Percent only makes sense on a single day's board; the season board sums
+  // across days, so a higher rank there isn't a higher percent gain.
+  const showPct = board?.kind === 'realtime';
 
   return (
     <section className="card stack">
@@ -142,10 +154,12 @@ export function LeaderboardView() {
             <p className="lb-empty" role="status">No entries yet — be the first to lock a lineup.</p>
           ) : (
             <div className="lb-list">
-              {board.entries.map((entry, index) => (
-                'gap' in entry ? (
-                  <div key={`gap-${index}`} className="lb-gap" aria-hidden="true">⋯ {entry.skipped} more</div>
-                ) : (
+              {board.entries.map((entry, index) => {
+                if ('gap' in entry) {
+                  return <div key={`gap-${index}`} className="lb-gap" aria-hidden="true">⋯ {entry.skipped} more</div>;
+                }
+                const delta = pctInfo(entry.value);
+                return (
                   <div key={entry.username} className={`lb-row${entry.isMe ? ' lb-row-me' : ''}`}>
                     <span className="lb-rank">{entry.rank}</span>
                     <LeaderboardAvatar username={entry.username} photoUrl={entry.photoUrl} />
@@ -153,10 +167,13 @@ export function LeaderboardView() {
                       {entry.username}
                       {entry.isMe && <span className="lb-badge">You</span>}
                     </span>
-                    <span className="lb-value">${entry.value.toFixed(2)}</span>
+                    <span className="lb-score">
+                      <span className="lb-value">${entry.value.toFixed(2)}</span>
+                      {showPct && <span className={`pct ${delta.tone}`}>{delta.text}</span>}
+                    </span>
                   </div>
-                )
-              ))}
+                );
+              })}
             </div>
           )}
 
