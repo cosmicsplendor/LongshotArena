@@ -2,7 +2,7 @@
   "name": "longshotarena-web2",
   "version": "0.1.0",
   "private": true,
-  "scripts": { "dev": "next dev", "build": "next build", "start": "next start", "lint": "next lint" },
+  "scripts": { "dev": "next dev", "build": "next build", "start": "next start", "lint": "next lint", "addSponsors": "node --env-file-if-exists=.env scripts/addSponsors.mjs" },
   "dependencies": {
     "@privy-io/node": "^0.6.0",
     "@privy-io/react-auth": "^2.0.0",
