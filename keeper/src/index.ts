@@ -318,6 +318,71 @@ async function redisScan(redis: Redis, pattern: string): Promise<string[]> {
   return keys;
 }
 
+async function persistSettlementWinnings(
+  redis: Redis,
+  type: PeriodType,
+  periodId: number,
+  settlement: Record<string, unknown>,
+): Promise<void> {
+  const winnerValue = settlement.winner;
+  const amountValue = settlement.amount;
+  if (typeof winnerValue !== 'string' || typeof amountValue !== 'string' || !/^\d+$/.test(amountValue)) {
+    throw new Error(`Settlement ${type} ${periodId} has invalid winner or prize amount`);
+  }
+
+  const winner = new PublicKey(winnerValue).toBase58();
+  const amount = BigInt(amountValue);
+  const hasWinnings = winner !== PublicKey.default.toBase58() && amount > 0n;
+  if (winner === PublicKey.default.toBase58() && amount > 0n) {
+    throw new Error(`Settlement ${type} ${periodId} has a prize amount but no winner`);
+  }
+
+  await redis.eval(
+    `
+      if not redis.call('GET', KEYS[2]) then
+        if ARGV[2] == '1' then
+          redis.call('INCRBY', KEYS[1], ARGV[1])
+        end
+        redis.call('SET', KEYS[2], '1')
+      end
+      redis.call('SET', KEYS[3], ARGV[3])
+      return 1
+    `,
+    [
+      `winnings:total:${winner}`,
+      `keeper:winnings:recorded:${type}:${periodId}`,
+      `keeper:settlement:${type}:${periodId}`,
+    ],
+    [amount.toString(), hasWinnings ? '1' : '0', JSON.stringify(settlement)],
+  );
+}
+
+async function backfillSettlementWinnings(redis: Redis): Promise<void> {
+  const migrationKey = 'keeper:winnings:backfill:v1';
+  if (await redis.get(migrationKey)) return;
+
+  for (const [type, pattern] of [
+    ['daily', 'keeper:settlement:daily:*'],
+    ['season', 'keeper:settlement:season:*'],
+  ] as const) {
+    const prefix = `keeper:settlement:${type}:`;
+    for (const key of await redisScan(redis, pattern)) {
+      const periodId = Number(key.slice(prefix.length));
+      if (!Number.isSafeInteger(periodId) || periodId < 0) {
+        throw new Error(`Invalid keeper settlement key: ${key}`);
+      }
+      const settlement = await redis.get<Record<string, unknown>>(key);
+      if (
+        !settlement ||
+        typeof settlement.winner !== 'string' ||
+        typeof settlement.amount !== 'string'
+      ) continue;
+      await persistSettlementWinnings(redis, type, periodId, settlement);
+    }
+  }
+  await redis.set(migrationKey, 'complete', { nx: true });
+}
+
 function coinGeckoHeaders(apiKey: string): HeadersInit {
   if (!apiKey) return {};
   return apiKey.startsWith('CG-')
@@ -1153,7 +1218,7 @@ async function resolveSeasonPeriod(
     : resolution.prizeDistributed
       ? 'distributed'
       : 'pending';
-  await redis.set(`keeper:settlement:season:${seasonId}`, {
+  await persistSettlementWinnings(redis, 'season', seasonId, {
     stage: 'onchain-confirmed',
     transactionSignature: resolution.signature,
     winner: season.winner.toBase58(),
@@ -1207,6 +1272,7 @@ async function run(): Promise<void> {
   }
 
   try {
+    await backfillSettlementWinnings(redis);
     const onchain = await readOnchainConfig(config, connection);
     const slot = await retry(config, 'solana-clock', () => connection.getSlot('finalized'));
     const chainTimestamp = await retry(config, 'solana-clock', async () => {
@@ -1300,7 +1366,7 @@ async function run(): Promise<void> {
           ? 'distributed'
           : 'pending';
       lastResolvedDay = BigInt(dayId);
-      await redis.set(`keeper:settlement:daily:${dayId}`, {
+      await persistSettlementWinnings(redis, 'daily', dayId, {
         stage: 'onchain-confirmed',
         transactionSignature: dailyResolution.signature,
         winner: settlement.winner.toBase58(),
