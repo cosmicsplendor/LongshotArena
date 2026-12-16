@@ -154,6 +154,7 @@ export function PortfolioView({ lockedAt, lineups, coins }: Props) {
 
   // Load the active tab immediately, then poll it every 6s. Any tab switch,
   // manual refresh, or prop change restarts the cycle and its timer.
+  // Polling pauses (and in-flight requests abort) while the page is hidden.
   useEffect(() => {
     if (!lineupsKey) return;
     const tick = () => {
@@ -164,9 +165,34 @@ export function PortfolioView({ lockedAt, lineups, coins }: Props) {
         void loadChart();
       }
     };
-    tick();
-    const timer = window.setInterval(tick, REFRESH_INTERVAL_MS);
-    return () => window.clearInterval(timer);
+    let timer: number | null = null;
+    const stop = () => {
+      if (timer !== null) {
+        window.clearInterval(timer);
+        timer = null;
+      }
+      const pricesReq = pricesReqRef.current;
+      pricesReqRef.current = null;
+      pricesReq?.abort();
+      const chartReq = chartReqRef.current;
+      chartReqRef.current = null;
+      chartReq?.abort();
+    };
+    const start = () => {
+      if (timer !== null || document.visibilityState !== 'visible') return;
+      tick();
+      timer = window.setInterval(tick, REFRESH_INTERVAL_MS);
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') start();
+      else stop();
+    };
+    start();
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      stop();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, [view, refreshNonce, lineupsKey, loadPrices, loadChart]);
 
   useEffect(() => () => {
