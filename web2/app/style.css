@@ -2610,49 +2610,31 @@ html[data-theme="dark"] .mirror-coin-icon-fallback {
 }
 
 .lb-skeleton {
-  display: grid;
-  gap: 16px;
-}
-
-.lb-head-sk {
+  flex: 1 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 16px;
 }
 
 .lb-row-sk {
   pointer-events: none;
 }
 
-.sk-lb-eyebrow {
-  width: 118px;
-  height: 12px;
-  border-radius: 5px;
-}
-
-.sk-lb-title {
-  width: 172px;
-  height: 26px;
-  border-radius: 8px;
-}
-
-.sk-lb-sub {
-  width: 228px;
-  height: 13px;
-  border-radius: 5px;
-  margin-top: 2px;
+/* Transparent text on real header/caption markup: same box, sheen shows through. */
+.lb-sk-text {
+  color: transparent;
 }
 
 .sk-lb-tab {
   width: 62px;
-  height: 24px;
+  height: 26px;
   border-radius: 6px;
 }
 
-.sk-lb-caption {
-  width: 208px;
-  height: 12px;
-  border-radius: 5px;
+.lb-card .lb-skeleton .lb-list {
+  /* Skeleton rows overfill the track; clip instead of showing a scrollbar. */
+  overflow: hidden;
 }
 
 .sk-lb-rank {
@@ -2674,9 +2656,35 @@ html[data-theme="dark"] .mirror-coin-icon-fallback {
   border-radius: 5px;
 }
 
+/* Fixed-height board: header, caption and foot stay put; the rows scroll. */
+.lb-card {
+  display: flex;
+  flex-direction: column;
+  height: clamp(380px, calc(100dvh - 260px), 660px);
+}
+
+.lb-card .lb-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.lb-card .lb-head,
+.lb-card .lb-caption,
+.lb-card .lb-you-line,
+.lb-card .lb-foot,
+.lb-skeleton .lb-head,
+.lb-skeleton .lb-caption,
+.lb-skeleton .lb-you-line {
+  flex: none;
+}
+
 .lb-list {
   display: grid;
   gap: 0;
+  /* Rows keep their natural height instead of stretching to fill the track. */
+  align-content: start;
 }
 
 .lb-row {

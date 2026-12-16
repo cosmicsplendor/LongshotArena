@@ -74,28 +74,29 @@ function standing(board: LeaderboardResponse): string {
 }
 
 /**
- * Mirrors the loaded card (header, tabs, caption line, fixed rows) so the whole
- * table keeps a stable height while standings load and nothing shifts on paint.
+ * Mirrors the loaded card. The header reuses the real markup with transparent
+ * text so its height matches exactly; a fixed row count plus `.lb-list`
+ * min-height keep the loaded table from shrinking for short boards.
  */
 const SKELETON_ROWS = 10;
 
-function LeaderboardSkeleton() {
+function LeaderboardSkeleton({ showYouLine }: { showYouLine: boolean }) {
   return (
     <div className="lb-skeleton" role="status" aria-label="Loading standings">
       <div className="lb-head" aria-hidden="true">
-        <div className="lb-head-sk">
-          <span className="loading-block sk-lb-eyebrow" />
-          <span className="loading-block sk-lb-title" />
-          <span className="loading-block sk-lb-sub" />
+        <div>
+          <p className="eyebrow"><span className="loading-block lb-sk-text">Longshot Arena</span></p>
+          <h2><span className="loading-block lb-sk-text">Leaderboard</span></h2>
+          <p className="lb-sub"><span className="loading-block lb-sk-text">Season 1 · Day 1</span></p>
         </div>
         <div className="tab-bar">
           <span className="loading-block sk-lb-tab" />
           <span className="loading-block sk-lb-tab" />
         </div>
       </div>
-      <span className="hint lb-caption" aria-hidden="true">
-        <span className="loading-block sk-lb-caption" />
-      </span>
+      <p className="hint lb-caption" aria-hidden="true">
+        <span className="loading-block lb-sk-text">Live — values move with current prices.</span>
+      </p>
       <div className="lb-list" aria-hidden="true">
         {Array.from({ length: SKELETON_ROWS }, (_, i) => (
           <div key={i} className="lb-row lb-row-sk">
@@ -106,6 +107,11 @@ function LeaderboardSkeleton() {
           </div>
         ))}
       </div>
+      {showYouLine && (
+        <p className="lb-you-line" aria-hidden="true">
+          <span className="loading-block lb-sk-text">You’re ranked #1 of 1 today.</span>
+        </p>
+      )}
     </div>
   );
 }
@@ -114,12 +120,10 @@ export function LeaderboardView() {
   const { ready, authenticated, getAccessToken } = usePrivy();
   const [scope, setScope] = useState<Scope>('daily');
   const [boards, setBoards] = useState<Record<Scope, LeaderboardResponse | null>>({ daily: null, season: null });
-  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const attempted = useRef<Set<Scope>>(new Set());
 
   const load = useCallback(async (next: Scope) => {
-    setLoading(true);
     setError(null);
     try {
       let token: string | null = null;
@@ -135,8 +139,6 @@ export function LeaderboardView() {
       setBoards((current) => ({ ...current, [next]: data }));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load the leaderboard.');
-    } finally {
-      setLoading(false);
     }
   }, [authenticated, getAccessToken]);
 
@@ -149,15 +151,17 @@ export function LeaderboardView() {
 
   const board = boards[scope];
   const meta = boards.daily ?? boards.season;
-  const showSpinner = loading && !board;
+  // Show the skeleton from the very first paint (before the board for this
+  // scope has loaded) so the real header never flashes ahead of it.
+  const showSkeleton = !board && !error;
   // Percent only makes sense on a single day's board; the season board sums
   // across days, so a higher rank there isn't a higher percent gain.
   const showPct = board?.kind === 'realtime';
 
   return (
-    <section className="card stack">
-      {showSpinner ? (
-        <LeaderboardSkeleton />
+    <section className="card stack lb-card">
+      {showSkeleton ? (
+        <LeaderboardSkeleton showYouLine={authenticated} />
       ) : (
         <>
           <div className="lb-head">
