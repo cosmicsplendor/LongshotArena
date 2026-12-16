@@ -17,14 +17,15 @@ export const dynamic = 'force-dynamic';
  *            season's first day that key is empty, so we serve today's live
  *            board instead.
  *
- * Each player holds $100 virtual, split evenly across 6 picks, so a pick is
- * worth (100 / 6) * currentPrice / initialPrice.
+ * Each player holds $1,000 virtual, split evenly across 6 picks, so a pick is
+ * worth (1000 / 6) * currentPrice / initialPrice. A row's value is the P&L
+ * against that $1,000 bankroll (total value − 1000), so it can be negative.
  *
  * A Bearer token is optional: when present the viewer's own rank is included
  * and the returned window keeps their neighbourhood in view.
  */
 
-const VIRTUAL_TOTAL = 100;
+const VIRTUAL_TOTAL = 1000;
 const SLOT_COUNT = 6;
 const SLOT_VALUE = VIRTUAL_TOTAL / SLOT_COUNT;
 
@@ -75,7 +76,7 @@ async function realtimeBoard(dayId: string): Promise<Scored[]> {
     value: entry.lineups.reduce((sum, line) => {
       const current = prices[line.slug] ?? line.initialPrice;
       return sum + SLOT_VALUE * (current / line.initialPrice);
-    }, 0),
+    }, 0) - VIRTUAL_TOTAL,
   }));
 }
 

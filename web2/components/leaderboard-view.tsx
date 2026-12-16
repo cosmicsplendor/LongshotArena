@@ -7,18 +7,24 @@ import { ProfileAvatar } from '@/components/profile-avatar';
 
 type Scope = 'daily' | 'season';
 
-/** Every player starts a day with $100 virtual, so this is the break-even mark. */
-const STARTING_VALUE = 100;
+/** Virtual bankroll every player starts each day with; board values are the P&L against it. */
+const VIRTUAL_TOTAL = 1000;
 
 const SCOPES: { id: Scope; label: string }[] = [
   { id: 'daily', label: 'Daily' },
   { id: 'season', label: 'Monthly' },
 ];
 
-function pctInfo(value: number) {
-  const pct = Number((((value - STARTING_VALUE) / STARTING_VALUE) * 100).toFixed(2));
-  if (pct === 0) return { text: '0.00%', tone: 'pct-neutral' };
-  return { text: `${pct > 0 ? '+' : '-'}${Math.abs(pct).toFixed(2)}%`, tone: pct > 0 ? 'pct-up' : 'pct-down' };
+/** Renders a board value (already P&L in dollars) as signed, coloured output. */
+function pnlInfo(value: number) {
+  const tone = value > 0 ? 'pct-up' : value < 0 ? 'pct-down' : 'pct-neutral';
+  const sign = value > 0 ? '+' : value < 0 ? '-' : '';
+  const pct = Number(((value / VIRTUAL_TOTAL) * 100).toFixed(2));
+  return {
+    text: `${sign}$${Math.abs(value).toFixed(2)}`,
+    pctText: `${sign}${Math.abs(pct).toFixed(2)}%`,
+    tone,
+  };
 }
 
 function caption(board: LeaderboardResponse): string {
@@ -162,7 +168,7 @@ export function LeaderboardView() {
                     if ('gap' in entry) {
                       return <div key={`gap-${index}`} className="lb-gap" aria-hidden="true">⋯ {entry.skipped} more</div>;
                     }
-                    const delta = pctInfo(entry.value);
+                    const pnl = pnlInfo(entry.value);
                     return (
                       <div key={entry.username} className={`lb-row${entry.isMe ? ' lb-row-me' : ''}`}>
                         <span className="lb-rank">{entry.rank}</span>
@@ -180,8 +186,8 @@ export function LeaderboardView() {
                           {entry.isMe && <span className="lb-badge">You</span>}
                         </span>
                         <span className="lb-score">
-                          <span className="lb-value">${entry.value.toFixed(2)}</span>
-                          {showPct && <span className={`pct ${delta.tone}`}>{delta.text}</span>}
+                          <span className={`lb-value ${pnl.tone}`}>{pnl.text}</span>
+                          {showPct && <span className={`pct ${pnl.tone}`}>{pnl.pctText}</span>}
                         </span>
                       </div>
                     );

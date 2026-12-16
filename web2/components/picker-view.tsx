@@ -288,7 +288,7 @@ export function PickerView({ token, onSeasonDay }: Props) {
       </div>
 
       <div className="lineup-foot">
-        <p className="lineup-rules">Equal split, $100 virtual, highest return at resolution wins.</p>
+        <p className="lineup-rules">Equal split, $1,000 virtual, highest return at resolution wins.</p>
         {saveState === 'saving' && <span className="save-state" role="status">Saving draft…</span>}
         {saveState === 'saved' && <span className="save-state" role="status">Draft saved</span>}
       </div>

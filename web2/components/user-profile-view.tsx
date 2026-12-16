@@ -140,8 +140,8 @@ export function UserProfileView({ username, profile, error }: Props) {
                       <span className="user-profile-winnings-value">#{seasonStats.rank}</span>
                     </div>
                     <div className="user-profile-winnings">
-                      <span className="dash-label">POINTS</span>
-                      <span className="user-profile-winnings-value">{seasonStats.portfolioValue.toFixed(2)}</span>
+                      <span className="dash-label">SZN P&L</span>
+                      <span className="user-profile-winnings-value">{seasonStats.portfolioValue.toFixed(2)} <em>$v</em></span>
                     </div>
                   </>
                 )}

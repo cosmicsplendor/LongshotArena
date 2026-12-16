@@ -23,8 +23,8 @@ function CoinIcon({ coin, slug }: { coin?: CoinSummary; slug: string }) {
 
 interface PriceMap { [slug: string]: number }
 
-// Each user gets $100 virtual. Each of 6 slots = $100/6.
-const VIRTUAL_TOTAL = 100;
+// Each user gets $1,000 virtual. Each of 6 slots = $1000/6.
+const VIRTUAL_TOTAL = 1000;
 const SLOT_VALUE = VIRTUAL_TOTAL / 6;
 
 function calcPortfolio(lineups: LineupEntry[], currentPrices: PriceMap) {
