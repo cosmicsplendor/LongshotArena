@@ -388,7 +388,10 @@ async function persistSeasonBoard(
   seasonId: number,
   board: DailyBoardRow[],
 ): Promise<void> {
-  const rankArgs = board.flatMap(({ username }, index) => [username, String(index + 1)]);
+  const rankArgs = board.flatMap(({ username, value }, index) => [
+    username,
+    JSON.stringify({ rank: index + 1, portfolioValue: value }),
+  ]);
   const rankCount = await redis.eval(
     `
       redis.call('SET', KEYS[1], ARGV[1])
@@ -411,7 +414,7 @@ async function persistSeasonBoard(
 }
 
 async function backfillSeasonRankIndexes(redis: Redis): Promise<void> {
-  const migrationKey = 'keeper:season-rank-index:backfill:v1';
+  const migrationKey = 'keeper:season-rank-index:backfill:v2';
   if (await redis.get(migrationKey)) return;
 
   const prefix = 'seasonLb:';
