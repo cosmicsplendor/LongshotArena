@@ -58,17 +58,16 @@ export function PortfolioView({ lockedAt, lineups, coins }: Props) {
   const [panelMinHeight, setPanelMinHeight] = useState(0);
   const hasLivePrices = lineups.some((e) => prices[e.slug] !== undefined);
 
-  // Fetch current prices for all 6 slugs.
+  // Fetch current prices for all 6 slugs via the backend (Pro CoinGecko key).
   useEffect(() => {
     if (!lineups.length) return;
     const ids = lineups.map((e) => e.slug).join(',');
-    void fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(ids)}&vs_currencies=usd`)
-      .then((r) => r.json())
-      .then((data: Record<string, { usd: number }>) => {
-        const map: PriceMap = {};
-        for (const [id, v] of Object.entries(data)) map[id] = v.usd;
-        setPrices(map);
+    void fetch(`/api/coins/prices?ids=${encodeURIComponent(ids)}`)
+      .then((r) => {
+        if (!r.ok) throw new Error(`prices ${r.status}`);
+        return r.json() as Promise<{ prices?: PriceMap }>;
       })
+      .then((data) => setPrices(data.prices ?? {}))
       .catch(() => {/* keep initialPrice fallback */});
   }, [lineups]);
 
