@@ -56,23 +56,6 @@ export function UserProfileView({ username, profile, error }: Props) {
         </div>
         <div className="header-account">
           <Link href="/leaderboard" className="leaderboard-link">Leaderboard →</Link>
-          <Link href="/" className="leaderboard-link">Home</Link>
-          {authenticated ? (
-            !meLoaded ? (
-              <span className="loading-block user-nav-skel" aria-hidden="true" />
-            ) : meUsername ? (
-              <Link href={`/users/${meUsername}`} className="user-nav-profile" aria-label="Your profile" title={`@${meUsername}`}>
-                <ProfileAvatar username={meUsername} photoUrl={currentPhoto} size={32} className="user-nav-avatar" />
-              </Link>
-            ) : ready ? (
-              <Link href="/" className="leaderboard-link">Finish setup</Link>
-            ) : null
-          ) : ready ? (
-            <>
-              <button type="button" className="leaderboard-link user-nav-action" onClick={() => login()}>Sign in</button>
-              <button type="button" className="leaderboard-link user-nav-action" onClick={() => login()}>Sign up</button>
-            </>
-          ) : null}
         </div>
       </div>
 

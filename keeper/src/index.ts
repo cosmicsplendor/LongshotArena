@@ -383,6 +383,49 @@ async function backfillSettlementWinnings(redis: Redis): Promise<void> {
   await redis.set(migrationKey, 'complete', { nx: true });
 }
 
+async function persistSeasonBoard(
+  redis: Redis,
+  seasonId: number,
+  board: DailyBoardRow[],
+): Promise<void> {
+  const rankArgs = board.flatMap(({ username }, index) => [username, String(index + 1)]);
+  const rankCount = await redis.eval(
+    `
+      redis.call('SET', KEYS[1], ARGV[1])
+      redis.call('DEL', KEYS[2])
+      for i = 2, #ARGV, 2 do
+        redis.call('HSET', KEYS[2], ARGV[i], ARGV[i + 1])
+      end
+      return redis.call('HLEN', KEYS[2])
+    `,
+    [`seasonLb:${seasonId}`, `seasonRank:${seasonId}`],
+    [JSON.stringify(board), ...rankArgs],
+  );
+  if (Number(rankCount) !== board.length) {
+    throw new Error(`Could not verify season rank index for season ${seasonId}`);
+  }
+  const stored = await redis.get<DailyBoardRow[]>(`seasonLb:${seasonId}`);
+  if (canonicalJson(stored) !== canonicalJson(board)) {
+    throw new Error(`Could not verify cumulative seasonLb:${seasonId}`);
+  }
+}
+
+async function backfillSeasonRankIndexes(redis: Redis): Promise<void> {
+  const migrationKey = 'keeper:season-rank-index:backfill:v1';
+  if (await redis.get(migrationKey)) return;
+
+  const prefix = 'seasonLb:';
+  for (const key of await redisScan(redis, `${prefix}*`)) {
+    const seasonId = Number(key.slice(prefix.length));
+    if (!Number.isSafeInteger(seasonId) || seasonId < 1) {
+      throw new Error(`Invalid season leaderboard key: ${key}`);
+    }
+    const board = await redis.get<DailyBoardRow[]>(key);
+    if (Array.isArray(board)) await persistSeasonBoard(redis, seasonId, board);
+  }
+  await redis.set(migrationKey, 'complete', { nx: true });
+}
+
 function coinGeckoHeaders(apiKey: string): HeadersInit {
   if (!apiKey) return {};
   return apiKey.startsWith('CG-')
@@ -1016,11 +1059,7 @@ async function updateSeasonBoard(
   }
 
   const board: DailyBoardRow[] = entries.map(({ username, score }) => ({ username, value: score }));
-  await redis.set(`seasonLb:${seasonId}`, board);
-  const stored = await redis.get<DailyBoardRow[]>(`seasonLb:${seasonId}`);
-  if (canonicalJson(stored) !== canonicalJson(board)) {
-    throw new Error(`Could not verify cumulative seasonLb:${seasonId}`);
-  }
+  await persistSeasonBoard(redis, seasonId, board);
   const priceSnapshots = await Promise.all(
     Array.from({ length: lastDayId - firstDayId + 1 }, async (_, index) => {
       const dayId = firstDayId + index;
@@ -1273,6 +1312,7 @@ async function run(): Promise<void> {
 
   try {
     await backfillSettlementWinnings(redis);
+    await backfillSeasonRankIndexes(redis);
     const onchain = await readOnchainConfig(config, connection);
     const slot = await retry(config, 'solana-clock', () => connection.getSlot('finalized'));
     const chainTimestamp = await retry(config, 'solana-clock', async () => {
