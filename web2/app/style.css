@@ -934,6 +934,10 @@ html[data-theme="dark"] .icon-link {
     animation: none;
   }
 
+  .portfolio-refresh-icon {
+    animation: none !important;
+  }
+
   /* Show a still frame: the trail fully drawn, no travelling shot. */
   .ls-arc {
     stroke-dashoffset: 0 !important;
@@ -1794,6 +1798,102 @@ html[data-theme="dark"] .pct-up { color: var(--accent); }
   font-weight: 600;
 }
 
+.portfolio-tools {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.portfolio-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.portfolio-refresh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.portfolio-refresh:not(:disabled):hover {
+  color: var(--text);
+  border-color: var(--border-2);
+}
+
+.portfolio-refresh:disabled {
+  cursor: default;
+}
+
+.portfolio-refresh.is-loading {
+  color: var(--text-2);
+}
+
+.portfolio-refresh.is-loading .portfolio-refresh-icon {
+  animation: spin 0.8s linear infinite;
+}
+
+.portfolio-sync {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-height: 16px;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--muted);
+}
+
+.portfolio-sync-text {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.portfolio-sync-error {
+  color: #f87171;
+}
+
+.portfolio-sync-retry {
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--text-2);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.portfolio-sync-retry:hover {
+  color: var(--text);
+}
+
+.portfolio-total .loading-block {
+  align-self: center;
+}
+
+.portfolio-total-skel {
+  width: 112px;
+  height: 26px;
+}
+
+.portfolio-pct-skel {
+  width: 58px;
+  height: 18px;
+}
+
 .portfolio-bars {
   display: grid;
   gap: 10px;
@@ -1933,6 +2033,86 @@ html[data-theme="dark"] .pbar-dot-up { background: var(--accent); }
   color: var(--muted);
 }
 
+.pbar-skeleton {
+  display: grid;
+  gap: 10px;
+}
+
+.sk-rank {
+  width: 14px;
+  height: 10px;
+  border-radius: 4px;
+  vertical-align: middle;
+}
+
+.sk-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.sk-name {
+  height: 12px;
+  border-radius: 5px;
+}
+
+.sk-value {
+  width: 44px;
+  height: 12px;
+  border-radius: 5px;
+}
+
+.sk-pct {
+  width: 42px;
+  height: 12px;
+  border-radius: 5px;
+}
+
+.sk-scale {
+  width: 30px;
+  height: 8px;
+  border-radius: 4px;
+}
+
+.sk-scale-mid {
+  width: 54px;
+}
+
+.pbar-error {
+  min-height: 212px;
+}
+
+.portfolio-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 16px;
+  text-align: center;
+}
+
+.portfolio-state-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.portfolio-state-msg {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.portfolio-retry {
+  min-height: 32px;
+  padding: 0 14px;
+  font-size: 13px;
+  margin-top: 4px;
+}
+
 .portfolio-caption {
   margin: 0;
   font-size: 12px;
@@ -1955,11 +2135,56 @@ html[data-theme="dark"] .pbar-dot-up { background: var(--accent); }
 .portfolio-chart-area {
   display: flex;
   flex-direction: column;
-  min-height: 100px;
+  min-height: 244px;
 }
 
-.portfolio-chart-area > .tab-empty {
+.portfolio-chart-area > .tab-empty,
+.portfolio-chart-area > .portfolio-state {
   flex: 1;
+  min-height: 0;
+}
+
+.chart-skeleton {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.chart-skeleton-plot {
+  display: block;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  border-radius: 10px;
+  opacity: 0.75;
+}
+
+.chart-skeleton .chart-legend-item {
+  height: 15px;
+}
+
+.chart-skeleton-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  height: 13px;
+  margin-top: 4px;
+}
+
+.sk-legend {
+  height: 10px;
+  border-radius: 5px;
+}
+
+.sk-legend-total {
+  width: 96px;
+}
+
+.sk-legend-hint {
+  width: 170px;
+  height: 9px;
 }
 
 .chart-wrap {

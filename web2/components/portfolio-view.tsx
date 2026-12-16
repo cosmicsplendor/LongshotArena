@@ -47,51 +47,138 @@ function pctInfo(value: number) {
 
 type OhlcPoint = { timestamp: number; open: number; high: number; low: number; close: number };
 
+const REFRESH_INTERVAL_MS = 6000;
+const FETCH_TIMEOUT_MS = 8000;
+
+async function fetchJsonWithTimeout<T>(url: string, signal: AbortSignal): Promise<T> {
+  const ctrl = new AbortController();
+  const onAbort = () => ctrl.abort();
+  if (signal.aborted) ctrl.abort();
+  else signal.addEventListener('abort', onAbort, { once: true });
+  const timer = window.setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, { signal: ctrl.signal, cache: 'no-store' });
+    if (!res.ok) throw new Error(`Server error (${res.status})`);
+    return await res.json() as T;
+  } catch (error) {
+    if (!signal.aborted && ctrl.signal.aborted) throw new Error('Request timed out.');
+    throw error;
+  } finally {
+    window.clearTimeout(timer);
+    signal.removeEventListener('abort', onAbort);
+  }
+}
+
+function describeError(error: unknown, fallback: string) {
+  const message = error instanceof Error ? error.message : '';
+  if (!message) return fallback;
+  if (message === 'Failed to fetch' || message.includes('NetworkError')) {
+    return 'Network error — check your connection.';
+  }
+  return message;
+}
+
 export function PortfolioView({ lockedAt, lineups, coins }: Props) {
   const [view, setView] = useState<'bars' | 'chart'>('bars');
   const [prices, setPrices] = useState<PriceMap>({});
+  const [pricesLoading, setPricesLoading] = useState(lineups.length > 0);
+  const [pricesError, setPricesError] = useState<string | null>(null);
   const [chartData, setChartData] = useState<Record<string, OhlcPoint[]> | null>(null);
   const [chartLoading, setChartLoading] = useState(false);
+  const [chartError, setChartError] = useState<string | null>(null);
+  const [refreshNonce, setRefreshNonce] = useState(0);
   const trackRef = useRef<HTMLDivElement>(null);
   const [trackWidth, setTrackWidth] = useState(0);
   const barsContentRef = useRef<HTMLDivElement>(null);
   const [panelMinHeight, setPanelMinHeight] = useState(0);
+  const pricesReqRef = useRef<AbortController | null>(null);
+  const chartReqRef = useRef<AbortController | null>(null);
   const hasLivePrices = lineups.some((e) => prices[e.slug] !== undefined);
+  const lineupsKey = lineups.map((e) => e.slug).join(',');
 
   // Fetch current prices for all 6 slugs via the backend (Pro CoinGecko key).
-  useEffect(() => {
+  const loadPrices = useCallback(async () => {
     if (!lineups.length) return;
-    const ids = lineups.map((e) => e.slug).join(',');
-    void fetch(`/api/coins/prices?ids=${encodeURIComponent(ids)}`)
-      .then((r) => {
-        if (!r.ok) throw new Error(`prices ${r.status}`);
-        return r.json() as Promise<{ prices?: PriceMap }>;
-      })
-      .then((data) => setPrices(data.prices ?? {}))
-      .catch(() => {/* keep initialPrice fallback */});
+    pricesReqRef.current?.abort();
+    const ctrl = new AbortController();
+    pricesReqRef.current = ctrl;
+    setPricesLoading(true);
+    setPricesError(null);
+    try {
+      const ids = lineups.map((e) => e.slug).join(',');
+      const data = await fetchJsonWithTimeout<{ prices?: PriceMap }>(
+        `/api/coins/prices?ids=${encodeURIComponent(ids)}`,
+        ctrl.signal,
+      );
+      if (pricesReqRef.current !== ctrl) return;
+      const next = data.prices ?? {};
+      if (!lineups.some((e) => typeof next[e.slug] === 'number')) {
+        throw new Error('No price data returned.');
+      }
+      setPrices(next);
+    } catch (error) {
+      if (pricesReqRef.current !== ctrl) return;
+      setPricesError(describeError(error, 'Could not load live prices.'));
+    } finally {
+      if (pricesReqRef.current === ctrl) setPricesLoading(false);
+    }
   }, [lineups]);
 
   const loadChart = useCallback(async () => {
-    if (chartData) return;
+    if (!lineups.length) return;
+    chartReqRef.current?.abort();
+    const ctrl = new AbortController();
+    chartReqRef.current = ctrl;
     setChartLoading(true);
+    setChartError(null);
     try {
       const results = await Promise.all(
-        lineups.map((e) =>
-          fetch(`/api/coins/ohlc?id=${encodeURIComponent(e.slug)}`)
-            .then((r) => r.json())
-            .then((d: { ohlc?: OhlcPoint[] }) => [e.slug, d.ohlc ?? []] as [string, OhlcPoint[]])
-            .catch(() => [e.slug, []] as [string, OhlcPoint[]]),
-        ),
+        lineups.map(async (e) => {
+          const d = await fetchJsonWithTimeout<{ ohlc?: OhlcPoint[] }>(
+            `/api/coins/ohlc?id=${encodeURIComponent(e.slug)}`,
+            ctrl.signal,
+          );
+          return [e.slug, d.ohlc ?? []] as [string, OhlcPoint[]];
+        }),
       );
+      if (chartReqRef.current !== ctrl) return;
       setChartData(Object.fromEntries(results));
+    } catch (error) {
+      if (chartReqRef.current !== ctrl) return;
+      ctrl.abort();
+      setChartError(describeError(error, 'Could not load chart data.'));
     } finally {
-      setChartLoading(false);
+      if (chartReqRef.current === ctrl) setChartLoading(false);
     }
-  }, [lineups, chartData]);
+  }, [lineups]);
 
+  // Load the active tab immediately, then poll it every 6s. Any tab switch,
+  // manual refresh, or prop change restarts the cycle and its timer.
   useEffect(() => {
-    if (view === 'chart') void loadChart();
-  }, [view, loadChart]);
+    if (!lineupsKey) return;
+    const tick = () => {
+      if (view === 'bars') {
+        void loadPrices();
+      } else {
+        void loadPrices();
+        void loadChart();
+      }
+    };
+    tick();
+    const timer = window.setInterval(tick, REFRESH_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [view, refreshNonce, lineupsKey, loadPrices, loadChart]);
+
+  useEffect(() => () => {
+    const pricesReq = pricesReqRef.current;
+    pricesReqRef.current = null;
+    pricesReq?.abort();
+    const chartReq = chartReqRef.current;
+    chartReqRef.current = null;
+    chartReq?.abort();
+  }, []);
+
+  const requestRefresh = useCallback(() => setRefreshNonce((n) => n + 1), []);
 
   useEffect(() => {
     if (view !== 'bars' || !hasLivePrices) return;
@@ -130,6 +217,8 @@ export function PortfolioView({ lockedAt, lineups, coins }: Props) {
     : Math.ceil(maxAbsPct * 10) / 10;
   const scaleLabel = scaleMaxPct.toFixed(scaleMaxPct < 0.1 ? 2 : 1);
   const totalPct = pctInfo(totalChangePct);
+  const activeLoading = view === 'bars' ? pricesLoading : chartLoading;
+  const activeError = view === 'bars' ? pricesError : chartError;
 
   return (
     <div className="portfolio">
@@ -138,18 +227,54 @@ export function PortfolioView({ lockedAt, lineups, coins }: Props) {
         <div>
           <div className="portfolio-label" style={{marginTop: 20}}>Today's portfolio value (Virtual USD)</div>
           <div className="portfolio-total">
-            <span className="balance-value">${totalValue.toFixed(2)}</span>
-            <span className={`pct pct-lg pct-${totalPct.tone}`}>
-              {totalPct.text}
-            </span>
+            {hasLivePrices ? (
+              <>
+                <span className="balance-value">${totalValue.toFixed(2)}</span>
+                <span className={`pct pct-lg pct-${totalPct.tone}`}>
+                  {totalPct.text}
+                </span>
+              </>
+            ) : pricesError ? (
+              <span className="balance-value">—</span>
+            ) : (
+              <>
+                <span className="loading-block portfolio-total-skel" aria-hidden="true" />
+                <span className="loading-block portfolio-pct-skel" aria-hidden="true" />
+              </>
+            )}
           </div>
           <div className="portfolio-entered" title={new Date(lockedAt).toLocaleString()}>
             Entered at <strong>{enteredAt}</strong> · Earliest entry wins ties · Data provided by CoinGecko
           </div>
         </div>
-        <div className="tab-bar">
-          <button className={`tab-btn${view === 'bars' ? ' tab-active' : ''}`} onClick={() => setView('bars')}>Ranks</button>
-          <button className={`tab-btn${view === 'chart' ? ' tab-active' : ''}`} onClick={() => setView('chart')}>Chart</button>
+        <div className="portfolio-tools">
+          <div className="portfolio-toolbar">
+            <div className="tab-bar">
+              <button className={`tab-btn${view === 'bars' ? ' tab-active' : ''}`} onClick={() => setView('bars')}>Ranks</button>
+              <button className={`tab-btn${view === 'chart' ? ' tab-active' : ''}`} onClick={() => setView('chart')}>Chart</button>
+            </div>
+            <button
+              type="button"
+              className={`portfolio-refresh${activeLoading ? ' is-loading' : ''}`}
+              onClick={requestRefresh}
+              disabled={activeLoading}
+              aria-label="Refresh now"
+              title="Refresh now"
+            >
+              <svg className="portfolio-refresh-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <path d="M21 3v6h-6" />
+              </svg>
+            </button>
+          </div>
+          <div className={`portfolio-sync${activeError ? ' portfolio-sync-error' : ''}`} role="status" aria-live="polite">
+            {activeError && (
+              <>
+                <span className="portfolio-sync-text" title={activeError}>{activeError}</span>
+                <button type="button" className="portfolio-sync-retry" onClick={requestRefresh}>Retry</button>
+              </>
+            )}
+          </div>
         </div>
       </div>
 
@@ -208,8 +333,41 @@ export function PortfolioView({ lockedAt, lineups, coins }: Props) {
                     <span className="pbar-pct" />
                   </div>
                 </>
+              ) : pricesError ? (
+                <div className="portfolio-state pbar-error" role="alert">
+                  <p className="portfolio-state-title">Couldn&apos;t load live prices</p>
+                  <p className="portfolio-state-msg">{pricesError}</p>
+                  <button type="button" className="btn btn-secondary portfolio-retry" onClick={requestRefresh}>Try again</button>
+                </div>
               ) : (
-                <div className="pbar-empty" role="status">Waiting for the first price update</div>
+                <div className="pbar-skeleton" role="status" aria-label="Loading live prices">
+                  {lineups.map((entry, i) => (
+                    <div key={entry.slug} className="pbar-row" aria-hidden="true">
+                      <span className="pbar-rank"><span className="loading-block sk-rank" /></span>
+                      <span className="pbar-coin">
+                        <span className="loading-block sk-icon" />
+                        <span
+                          className="loading-block sk-name"
+                          style={{ width: `${Math.max(48, Math.min(104, (coins?.[entry.slug]?.name ?? entry.slug).length * 6.5))}px` }}
+                        />
+                      </span>
+                      <div className="pbar-track"><span className="pbar-zero" /></div>
+                      <span className="pbar-value"><span className="loading-block sk-value" /></span>
+                      <span className="pbar-pct"><span className="loading-block sk-pct" /></span>
+                    </div>
+                  ))}
+                  <div className="pbar-scale-row" aria-hidden="true">
+                    <span className="pbar-rank" />
+                    <span className="pbar-coin" />
+                    <div className="pbar-scale">
+                      <span className="loading-block sk-scale" />
+                      <span className="loading-block sk-scale sk-scale-mid" />
+                      <span className="loading-block sk-scale" />
+                    </div>
+                    <span className="pbar-value" />
+                    <span className="pbar-pct" />
+                  </div>
+                </div>
               )}
             </div>
             <p className="hint portfolio-caption">Bars show each coin&apos;s change since you locked.</p>
@@ -221,15 +379,40 @@ export function PortfolioView({ lockedAt, lineups, coins }: Props) {
             className="portfolio-chart-area"
             style={panelMinHeight ? { height: panelMinHeight } : undefined}
           >
-            {chartLoading && <div className="tab-empty"><span className="spinner" aria-hidden="true" /></div>}
-            {!chartLoading && chartData && (
+            {chartData ? (
               <ChartCanvas lockedAt={lockedAt} data={chartData} lineups={lineups} prices={prices} coins={coins} />
+            ) : chartError ? (
+              <div className="portfolio-state" role="alert">
+                <p className="portfolio-state-title">Couldn&apos;t load chart data</p>
+                <p className="portfolio-state-msg">{chartError}</p>
+                <button type="button" className="btn btn-secondary portfolio-retry" onClick={requestRefresh}>Try again</button>
+              </div>
+            ) : (
+              <div className="chart-skeleton" role="status" aria-label="Loading chart data">
+                <div className="loading-block chart-skeleton-plot" aria-hidden="true" />
+                <div className="chart-legend" aria-hidden="true">
+                  <span className="chart-legend-item">
+                    <span className="loading-block sk-legend sk-legend-total" />
+                  </span>
+                  {lineups.map((entry) => (
+                    <span key={`sk-${entry.slug}`} className="chart-legend-item">
+                      <span
+                        className="loading-block sk-legend"
+                        style={{ width: `${Math.max(48, Math.min(110, (coins?.[entry.slug]?.name ?? entry.slug).length * 7))}px` }}
+                      />
+                    </span>
+                  ))}
+                </div>
+                <div className="chart-skeleton-foot" aria-hidden="true">
+                  <span className="loading-block sk-legend sk-legend-hint" />
+                </div>
+              </div>
             )}
           </div>
         )}
       </div>
 
-      <MirrorLineup lineups={lineups} coins={coins} fantasyChangeText={totalPct.text} />
+      <MirrorLineup lineups={lineups} coins={coins} fantasyChangeText={hasLivePrices ? totalPct.text : '—'} />
     </div>
   );
 }
