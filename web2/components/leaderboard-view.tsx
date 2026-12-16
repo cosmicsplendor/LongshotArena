@@ -22,6 +22,7 @@ function pnlInfo(value: number) {
   const pct = Number(((value / VIRTUAL_TOTAL) * 100).toFixed(2));
   return {
     text: `${sign}$${Math.abs(value).toFixed(2)}`,
+    pctText: `${sign}${Math.abs(pct).toFixed(2)}%`,
     tone,
   };
 }
