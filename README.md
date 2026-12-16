@@ -1,5 +1,7 @@
 # Longshot Arena
 
+Project: [Longshot Arena](https://longshot-arena-nrrl.vercel.app/)
+
 Solana/Anchor program for daily and monthly USDC prizes.
 
 ## 1. Prerequisites
