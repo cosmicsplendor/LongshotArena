@@ -2920,6 +2920,13 @@ html[data-theme="dark"] .lb-name-link:hover {
   flex-wrap: wrap;
 }
 
+.user-profile-stats {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
 .user-profile-name {
   margin: 0;
   font-size: clamp(18px, 2.4vw, 22px);

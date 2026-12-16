@@ -2,7 +2,14 @@
   "name": "longshotarena-web2",
   "version": "0.1.0",
   "private": true,
-  "scripts": { "dev": "next dev", "build": "next build", "start": "next start", "lint": "next lint", "addSponsors": "node --env-file-if-exists=.env scripts/addSponsors.mjs", "syncSeasonRanks": "node --env-file-if-exists=.env scripts/syncSeasonRanks.mjs" },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "addSponsors": "node --env-file-if-exists=.env scripts/addSponsors.mjs",
+    "syncSeasonRanks": "node --env-file-if-exists=.env scripts/syncSeasonRanks.mjs"
+  },
   "dependencies": {
     "@privy-io/node": "^0.6.0",
     "@privy-io/react-auth": "^2.0.0",
@@ -15,5 +22,10 @@
     "react-dom": "^18.3.1",
     "tweetnacl": "^1.0.3"
   },
-  "devDependencies": { "@types/node": "^20.14.0", "@types/react": "^18.3.0", "@types/react-dom": "^18.3.0", "typescript": "^5.5.0" }
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "@types/react": "^18.3.0",
+    "@types/react-dom": "^18.3.0",
+    "typescript": "^5.5.0"
+  }
 }

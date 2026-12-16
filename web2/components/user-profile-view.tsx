@@ -12,11 +12,18 @@ interface Props {
   error?: string | null;
 }
 
+interface SeasonStats {
+  rank: number;
+  portfolioValue: number;
+}
+
 export function UserProfileView({ username, profile, error }: Props) {
   const { ready, authenticated, user, getAccessToken } = usePrivy();
   const { login } = useLogin();
   const [meUsername, setMeUsername] = useState<string | null>(null);
   const [meLoaded, setMeLoaded] = useState(false);
+  const [seasonStats, setSeasonStats] = useState<SeasonStats | null>(null);
+  const [seasonStatsError, setSeasonStatsError] = useState(false);
 
   useEffect(() => {
     if (!authenticated) {
@@ -42,6 +49,44 @@ export function UserProfileView({ username, profile, error }: Props) {
     })();
     return () => { cancelled = true; };
   }, [authenticated, getAccessToken]);
+
+  useEffect(() => {
+    setSeasonStats(null);
+    setSeasonStatsError(false);
+    if (!profile) return;
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        const query = new URLSearchParams({ season: profile.season });
+        const response = await fetch(
+          `/api/leaderboard/season/${encodeURIComponent(profile.username)}?${query}`,
+          { cache: 'no-store' },
+        );
+        const data = await response.json() as {
+          rank?: number | null;
+          portfolioValue?: number | null;
+          error?: string;
+        };
+        if (!response.ok) throw new Error(data.error ?? 'Could not load season stats.');
+        if (
+          !cancelled &&
+          typeof data.rank === 'number' &&
+          Number.isInteger(data.rank) &&
+          typeof data.portfolioValue === 'number' &&
+          Number.isFinite(data.portfolioValue)
+        ) {
+          setSeasonStats({ rank: data.rank, portfolioValue: data.portfolioValue });
+        }
+      } catch (statsError) {
+        if (cancelled) return;
+        console.error('[user-profile] Failed to load season stats:', statsError);
+        setSeasonStatsError(true);
+      }
+    })();
+
+    return () => { cancelled = true; };
+  }, [profile?.season, profile?.username]);
 
   const currentPhoto = user?.twitter?.profilePictureUrl ?? undefined;
   const isSelf = Boolean(profile && meUsername && profile.username === meUsername);
@@ -79,13 +124,28 @@ export function UserProfileView({ username, profile, error }: Props) {
                 <h1 className="user-profile-name">{profile.username}</h1>
                 {isSelf && <span className="lb-badge">You</span>}
               </div>
-              <div className="user-profile-winnings">
-                <span className="dash-label">Winnings</span>
-                <span className="user-profile-winnings-value">
-                  {profile.winnings ? (
-                    <>${profile.winnings.formatted} <small>{profile.winnings.symbol}</small></>
-                  ) : '—'}
-                </span>
+              <div className="user-profile-stats">
+                <div className="user-profile-winnings">
+                  <span className="dash-label">Winnings</span>
+                  <span className="user-profile-winnings-value">
+                    {profile.winnings ? (
+                      <>${profile.winnings.formatted} <small>{profile.winnings.symbol}</small></>
+                    ) : '—'}
+                  </span>
+                </div>
+                {seasonStats && (
+                  <>
+                    <div className="user-profile-winnings">
+                      <span className="dash-label">SZN RANK</span>
+                      <span className="user-profile-winnings-value">#{seasonStats.rank}</span>
+                    </div>
+                    <div className="user-profile-winnings">
+                      <span className="dash-label">POINTS</span>
+                      <span className="user-profile-winnings-value">{seasonStats.portfolioValue.toFixed(2)}</span>
+                    </div>
+                  </>
+                )}
+                {seasonStatsError && <span className="hint" role="status">Season stats unavailable.</span>}
               </div>
             </div>
           </section>
