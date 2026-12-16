@@ -2609,6 +2609,71 @@ html[data-theme="dark"] .mirror-coin-icon-fallback {
   margin: 0;
 }
 
+.lb-skeleton {
+  display: grid;
+  gap: 16px;
+}
+
+.lb-head-sk {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.lb-row-sk {
+  pointer-events: none;
+}
+
+.sk-lb-eyebrow {
+  width: 118px;
+  height: 12px;
+  border-radius: 5px;
+}
+
+.sk-lb-title {
+  width: 172px;
+  height: 26px;
+  border-radius: 8px;
+}
+
+.sk-lb-sub {
+  width: 228px;
+  height: 13px;
+  border-radius: 5px;
+  margin-top: 2px;
+}
+
+.sk-lb-tab {
+  width: 62px;
+  height: 24px;
+  border-radius: 6px;
+}
+
+.sk-lb-caption {
+  width: 208px;
+  height: 12px;
+  border-radius: 5px;
+}
+
+.sk-lb-rank {
+  width: 16px;
+  height: 11px;
+  border-radius: 4px;
+  vertical-align: middle;
+}
+
+.sk-lb-name {
+  width: 104px;
+  height: 12px;
+  border-radius: 5px;
+}
+
+.sk-lb-value {
+  width: 58px;
+  height: 13px;
+  border-radius: 5px;
+}
+
 .lb-list {
   display: grid;
   gap: 0;

@@ -73,6 +73,43 @@ function standing(board: LeaderboardResponse): string {
     : 'You’re not on this season’s board yet.';
 }
 
+/**
+ * Mirrors the loaded card (header, tabs, caption line, fixed rows) so the whole
+ * table keeps a stable height while standings load and nothing shifts on paint.
+ */
+const SKELETON_ROWS = 10;
+
+function LeaderboardSkeleton() {
+  return (
+    <div className="lb-skeleton" role="status" aria-label="Loading standings">
+      <div className="lb-head" aria-hidden="true">
+        <div className="lb-head-sk">
+          <span className="loading-block sk-lb-eyebrow" />
+          <span className="loading-block sk-lb-title" />
+          <span className="loading-block sk-lb-sub" />
+        </div>
+        <div className="tab-bar">
+          <span className="loading-block sk-lb-tab" />
+          <span className="loading-block sk-lb-tab" />
+        </div>
+      </div>
+      <span className="hint lb-caption" aria-hidden="true">
+        <span className="loading-block sk-lb-caption" />
+      </span>
+      <div className="lb-list" aria-hidden="true">
+        {Array.from({ length: SKELETON_ROWS }, (_, i) => (
+          <div key={i} className="lb-row lb-row-sk">
+            <span className="lb-rank"><span className="loading-block sk-lb-rank" /></span>
+            <span className="loading-avatar" />
+            <span className="lb-name"><span className="loading-block sk-lb-name" /></span>
+            <span className="lb-score"><span className="loading-block sk-lb-value" /></span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function LeaderboardView() {
   const { ready, authenticated, getAccessToken } = usePrivy();
   const [scope, setScope] = useState<Scope>('daily');
@@ -119,67 +156,71 @@ export function LeaderboardView() {
 
   return (
     <section className="card stack">
-      <div className="lb-head">
-        <div>
-          <p className="eyebrow">Longshot Arena</p>
-          <h2>Leaderboard</h2>
-          <p className="lb-sub">
-            {meta ? `Season ${meta.season} · Day ${meta.dayOfMonth}` : 'Loading latest standings…'}
-            {board && board.total > 0 ? ` · ${board.total} player${board.total === 1 ? '' : 's'}` : ''}
-          </p>
-        </div>
-        <div className="tab-bar" role="group" aria-label="Leaderboard scope">
-          {SCOPES.map((option) => (
-            <button
-              key={option.id}
-              type="button"
-              className={`tab-btn${scope === option.id ? ' tab-active' : ''}`}
-              aria-pressed={scope === option.id}
-              onClick={() => setScope(option.id)}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {error && <p className="status status-error" role="status">{error}</p>}
-
-      {showSpinner && <div className="loading" role="status" aria-label="Loading standings"><span className="spinner" aria-hidden="true" /></div>}
-
-      {board && (
+      {showSpinner ? (
+        <LeaderboardSkeleton />
+      ) : (
         <>
-          <p className="hint lb-caption">{caption(board)}</p>
-
-          {board.total === 0 ? (
-            <p className="lb-empty" role="status">No entries yet — be the first to lock a lineup.</p>
-          ) : (
-            <div className="lb-list">
-              {board.entries.map((entry, index) => {
-                if ('gap' in entry) {
-                  return <div key={`gap-${index}`} className="lb-gap" aria-hidden="true">⋯ {entry.skipped} more</div>;
-                }
-                const delta = pctInfo(entry.value);
-                return (
-                  <div key={entry.username} className={`lb-row${entry.isMe ? ' lb-row-me' : ''}`}>
-                    <span className="lb-rank">{entry.rank}</span>
-                    <LeaderboardAvatar username={entry.username} photoUrl={entry.photoUrl} />
-                    <span className="lb-name">
-                      {entry.username}
-                      {entry.isMe && <span className="lb-badge">You</span>}
-                    </span>
-                    <span className="lb-score">
-                      <span className="lb-value">${entry.value.toFixed(2)}</span>
-                      {showPct && <span className={`pct ${delta.tone}`}>{delta.text}</span>}
-                    </span>
-                  </div>
-                );
-              })}
+          <div className="lb-head">
+            <div>
+              <p className="eyebrow">Longshot Arena</p>
+              <h2>Leaderboard</h2>
+              <p className="lb-sub">
+                {meta ? `Season ${meta.season} · Day ${meta.dayOfMonth}` : 'Loading latest standings…'}
+                {board && board.total > 0 ? ` · ${board.total} player${board.total === 1 ? '' : 's'}` : ''}
+              </p>
             </div>
-          )}
+            <div className="tab-bar" role="group" aria-label="Leaderboard scope">
+              {SCOPES.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  className={`tab-btn${scope === option.id ? ' tab-active' : ''}`}
+                  aria-pressed={scope === option.id}
+                  onClick={() => setScope(option.id)}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
 
-          {authenticated && (
-            <p className="lb-you-line" role="status">{standing(board)}</p>
+          {error && <p className="status status-error" role="status">{error}</p>}
+
+          {board && (
+            <>
+              <p className="hint lb-caption">{caption(board)}</p>
+
+              {board.total === 0 ? (
+                <p className="lb-empty" role="status">No entries yet — be the first to lock a lineup.</p>
+              ) : (
+                <div className="lb-list">
+                  {board.entries.map((entry, index) => {
+                    if ('gap' in entry) {
+                      return <div key={`gap-${index}`} className="lb-gap" aria-hidden="true">⋯ {entry.skipped} more</div>;
+                    }
+                    const delta = pctInfo(entry.value);
+                    return (
+                      <div key={entry.username} className={`lb-row${entry.isMe ? ' lb-row-me' : ''}`}>
+                        <span className="lb-rank">{entry.rank}</span>
+                        <LeaderboardAvatar username={entry.username} photoUrl={entry.photoUrl} />
+                        <span className="lb-name">
+                          {entry.username}
+                          {entry.isMe && <span className="lb-badge">You</span>}
+                        </span>
+                        <span className="lb-score">
+                          <span className="lb-value">${entry.value.toFixed(2)}</span>
+                          {showPct && <span className={`pct ${delta.tone}`}>{delta.text}</span>}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {authenticated && (
+                <p className="lb-you-line" role="status">{standing(board)}</p>
+              )}
+            </>
           )}
         </>
       )}
