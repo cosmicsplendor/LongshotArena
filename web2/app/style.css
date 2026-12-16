@@ -2801,14 +2801,21 @@ html[data-theme="dark"] .lb-name-link:hover {
   line-height: 1.2;
 }
 
-.lb-score .pct {
-  font-size: 12px;
+.lb-total {
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .lb-value {
   font-size: 15px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+.lb-value.lb-delta {
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .lb-gap {

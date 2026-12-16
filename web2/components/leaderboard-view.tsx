@@ -15,14 +15,13 @@ const SCOPES: { id: Scope; label: string }[] = [
   { id: 'season', label: 'Monthly' },
 ];
 
-/** Renders a board value (already P&L in dollars) as signed, coloured output. */
+/** Renders a board value (P&L in dollars) as its absolute total and signed delta. */
 function pnlInfo(value: number) {
   const tone = value > 0 ? 'pct-up' : value < 0 ? 'pct-down' : 'pct-neutral';
   const sign = value > 0 ? '+' : value < 0 ? '-' : '';
-  const pct = Number(((value / VIRTUAL_TOTAL) * 100).toFixed(2));
   return {
+    totalText: `$${(VIRTUAL_TOTAL + value).toFixed(2)}`,
     text: `${sign}$${Math.abs(value).toFixed(2)}`,
-    pctText: `${sign}${Math.abs(pct).toFixed(2)}%`,
     tone,
   };
 }
@@ -120,9 +119,9 @@ export function LeaderboardView() {
   // Show the skeleton from the very first paint (before the board for this
   // scope has loaded) so the real header never flashes ahead of it.
   const showSkeleton = !board && !error;
-  // Percent only makes sense on a single day's board; the season board sums
-  // across days, so a higher rank there isn't a higher percent gain.
-  const showPct = board?.kind === 'realtime';
+  // The season board sums daily P&L, so only the live daily board maps to a
+  // real bankroll total.
+  const showTotal = board?.kind === 'realtime';
 
   return (
     <section className="card stack lb-card">
@@ -186,8 +185,8 @@ export function LeaderboardView() {
                           {entry.isMe && <span className="lb-badge">You</span>}
                         </span>
                         <span className="lb-score">
-                          <span className={`lb-value ${pnl.tone}`}>{pnl.text}</span>
-                          {showPct && <span className={`pct ${pnl.tone}`}>{pnl.pctText}</span>}
+                          {showTotal && <span className="lb-total">{pnl.totalText}</span>}
+                          <span className={`lb-value${showTotal ? ' lb-delta' : ''} ${pnl.tone}`}>{pnl.text}</span>
                         </span>
                       </div>
                     );
