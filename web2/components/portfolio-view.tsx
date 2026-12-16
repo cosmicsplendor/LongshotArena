@@ -7,6 +7,8 @@ interface Props {
   lockedAt: number;         // unix ms
   lineups: LineupEntry[];   // 6 entries with slug + initialPrice
   coins?: Record<string, CoinSummary>;
+  ranksOnly?: boolean;
+  live?: boolean;
 }
 
 function CoinIcon({ coin, slug }: { coin?: CoinSummary; slug: string }) {
@@ -78,8 +80,9 @@ function describeError(error: unknown, fallback: string) {
   return message;
 }
 
-export function PortfolioView({ lockedAt, lineups, coins }: Props) {
+export function PortfolioView({ lockedAt, lineups, coins, ranksOnly = false, live = true }: Props) {
   const [view, setView] = useState<'bars' | 'chart'>('bars');
+  const activeView = ranksOnly ? 'bars' : view;
   const [prices, setPrices] = useState<PriceMap>({});
   const [pricesLoading, setPricesLoading] = useState(lineups.length > 0);
   const [pricesError, setPricesError] = useState<string | null>(null);
@@ -155,10 +158,11 @@ export function PortfolioView({ lockedAt, lineups, coins }: Props) {
   // Load the active tab immediately, then poll it every 6s. Any tab switch,
   // manual refresh, or prop change restarts the cycle and its timer.
   // Polling pauses (and in-flight requests abort) while the page is hidden.
+  // `live={false}` skips the timer and only loads on mount/manual refresh.
   useEffect(() => {
     if (!lineupsKey) return;
     const tick = () => {
-      if (view === 'bars') {
+      if (activeView === 'bars') {
         void loadPrices();
       } else {
         void loadPrices();
@@ -178,6 +182,10 @@ export function PortfolioView({ lockedAt, lineups, coins }: Props) {
       chartReqRef.current = null;
       chartReq?.abort();
     };
+    if (!live) {
+      tick();
+      return stop;
+    }
     const start = () => {
       if (timer !== null || document.visibilityState !== 'visible') return;
       tick();
@@ -193,7 +201,7 @@ export function PortfolioView({ lockedAt, lineups, coins }: Props) {
       stop();
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [view, refreshNonce, lineupsKey, loadPrices, loadChart]);
+  }, [activeView, refreshNonce, lineupsKey, loadPrices, loadChart, live]);
 
   useEffect(() => () => {
     const pricesReq = pricesReqRef.current;
@@ -243,8 +251,8 @@ export function PortfolioView({ lockedAt, lineups, coins }: Props) {
     : Math.ceil(maxAbsPct * 10) / 10;
   const scaleLabel = scaleMaxPct.toFixed(scaleMaxPct < 0.1 ? 2 : 1);
   const totalPct = pctInfo(totalChangePct);
-  const activeLoading = view === 'bars' ? pricesLoading : chartLoading;
-  const activeError = view === 'bars' ? pricesError : chartError;
+  const activeLoading = activeView === 'bars' ? pricesLoading : chartLoading;
+  const activeError = activeView === 'bars' ? pricesError : chartError;
 
   return (
     <div className="portfolio">
@@ -276,8 +284,10 @@ export function PortfolioView({ lockedAt, lineups, coins }: Props) {
         <div className="portfolio-tools">
           <div className="portfolio-toolbar">
             <div className="tab-bar">
-              <button className={`tab-btn${view === 'bars' ? ' tab-active' : ''}`} onClick={() => setView('bars')}>Ranks</button>
-              <button className={`tab-btn${view === 'chart' ? ' tab-active' : ''}`} onClick={() => setView('chart')}>Chart</button>
+              <button className={`tab-btn${activeView === 'bars' ? ' tab-active' : ''}`} onClick={() => setView('bars')}>Ranks</button>
+              {!ranksOnly && (
+                <button className={`tab-btn${activeView === 'chart' ? ' tab-active' : ''}`} onClick={() => setView('chart')}>Chart</button>
+              )}
             </div>
             <button
               type="button"
@@ -305,7 +315,7 @@ export function PortfolioView({ lockedAt, lineups, coins }: Props) {
       </div>
 
       <div className="portfolio-view-panel">
-        {view === 'bars' && (
+        {activeView === 'bars' && (
           <div className="portfolio-bars-content" ref={barsContentRef}>
             <div className="portfolio-bars">
               {hasLivePrices ? (
@@ -400,7 +410,7 @@ export function PortfolioView({ lockedAt, lineups, coins }: Props) {
           </div>
         )}
 
-        {view === 'chart' && (
+        {activeView === 'chart' && (
           <div
             className="portfolio-chart-area"
             style={panelMinHeight ? { height: panelMinHeight } : undefined}

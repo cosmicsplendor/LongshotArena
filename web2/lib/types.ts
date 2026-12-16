@@ -23,6 +23,16 @@ export interface LockedLineup {
   lineups: LineupEntry[];
 }
 
+export interface PublicProfile {
+  username: string;
+  photoUrl?: string;
+  winnings: { formatted: string; symbol: string } | null;
+  season: string;
+  dayOfMonth: string;
+  locked: LockedLineup | null;
+  coins: CoinSummary[];
+}
+
 export interface GameState {
   genesisTimestamp: number;
   currentDayId: string;

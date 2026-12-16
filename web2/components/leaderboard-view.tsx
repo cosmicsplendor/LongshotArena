@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePrivy } from '@privy-io/react-auth';
 import type { LeaderboardResponse } from '@/lib/types';
+import { ProfileAvatar } from '@/components/profile-avatar';
 
 type Scope = 'daily' | 'season';
 
@@ -26,42 +27,6 @@ function caption(board: LeaderboardResponse): string {
   return 'Settled when each day resolved.';
 }
 
-function LeaderboardAvatar({ username, photoUrl }: { username: string; photoUrl?: string }) {
-  const [photoFailed, setPhotoFailed] = useState(false);
-  let h = 0;
-  for (let i = 0; i < username.length; i++) h = (h * 31 + username.charCodeAt(i)) >>> 0;
-  const hue1 = h % 360;
-  const hue2 = (hue1 + 47) % 360;
-  const letter = username.replace(/[^a-z0-9]/gi, '').charAt(0).toUpperCase();
-  const id = `lb-av-${h.toString(36)}-${username.length}`;
-
-  if (photoUrl && !photoFailed) {
-    return (
-      <img
-        className="lb-avatar"
-        src={photoUrl}
-        alt=""
-        width={36}
-        height={36}
-        onError={() => setPhotoFailed(true)}
-      />
-    );
-  }
-
-  return (
-    <svg className="lb-avatar" width={36} height={36} viewBox="0 0 36 36" aria-hidden="true">
-      <defs>
-        <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor={`hsl(${hue1},70%,55%)`} />
-          <stop offset="100%" stopColor={`hsl(${hue2},65%,42%)`} />
-        </linearGradient>
-      </defs>
-      <rect width="36" height="36" rx="18" fill={`url(#${id})`} />
-      <text x="18" y="23" textAnchor="middle" fontSize="15" fontWeight="700" fill="#fff" fontFamily="system-ui,sans-serif">{letter}</text>
-    </svg>
-  );
-}
-
 function standing(board: LeaderboardResponse): string {
   if (board.me) {
     return board.type === 'daily'
@@ -75,12 +40,12 @@ function standing(board: LeaderboardResponse): string {
 
 /**
  * Mirrors the loaded card. The header reuses the real markup with transparent
- * text so its height matches exactly; a fixed row count plus `.lb-list`
- * min-height keep the loaded table from shrinking for short boards.
+ * text so its height matches exactly; the fixed-height `.lb-card` keeps the
+ * loaded table from shifting, so short boards just leave space in the list.
  */
 const SKELETON_ROWS = 10;
 
-function LeaderboardSkeleton({ showYouLine }: { showYouLine: boolean }) {
+function LeaderboardSkeleton() {
   return (
     <div className="lb-skeleton" role="status" aria-label="Loading standings">
       <div className="lb-head" aria-hidden="true">
@@ -107,11 +72,6 @@ function LeaderboardSkeleton({ showYouLine }: { showYouLine: boolean }) {
           </div>
         ))}
       </div>
-      {showYouLine && (
-        <p className="lb-you-line" aria-hidden="true">
-          <span className="loading-block lb-sk-text">You’re ranked #1 of 1 today.</span>
-        </p>
-      )}
     </div>
   );
 }
@@ -161,7 +121,7 @@ export function LeaderboardView() {
   return (
     <section className="card stack lb-card">
       {showSkeleton ? (
-        <LeaderboardSkeleton showYouLine={authenticated} />
+        <LeaderboardSkeleton />
       ) : (
         <>
           <div className="lb-head">
@@ -206,9 +166,17 @@ export function LeaderboardView() {
                     return (
                       <div key={entry.username} className={`lb-row${entry.isMe ? ' lb-row-me' : ''}`}>
                         <span className="lb-rank">{entry.rank}</span>
-                        <LeaderboardAvatar username={entry.username} photoUrl={entry.photoUrl} />
+                        <Link
+                          href={`/users/${entry.username}`}
+                          className="lb-avatar-link"
+                          aria-label={`View ${entry.username}'s profile`}
+                        >
+                          <ProfileAvatar username={entry.username} photoUrl={entry.photoUrl} className="lb-avatar" />
+                        </Link>
                         <span className="lb-name">
-                          {entry.username}
+                          <Link href={`/users/${entry.username}`} className="lb-name-link">
+                            {entry.username}
+                          </Link>
                           {entry.isMe && <span className="lb-badge">You</span>}
                         </span>
                         <span className="lb-score">
