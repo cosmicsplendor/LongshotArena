@@ -5,11 +5,13 @@ export const runtime = 'nodejs';
 export async function POST(req: Request) {
   try {
     const did = await requireUser(req);
-    const username = await redis.get<string>(`did:${did}`);
+    const [username, stored, { address, signature }] = await Promise.all([
+      redis.get<string>(`did:${did}`),
+      redis.get<string>(`wallet:${did}`),
+      req.json(),
+    ]);
     if (!username) return Response.json({ error: 'Claim a username first.' }, { status: 404 });
-    const stored = await redis.get<string>(`wallet:${did}`);
     if (!stored) return Response.json({ error: 'Your wallet is not ready yet.' }, { status: 404 });
-    const { address, signature } = await req.json();
     if (typeof address !== 'string' || typeof signature !== 'string') return Response.json({ error: 'Invalid request.' }, { status: 400 });
     // The wallet address was verified and stored during onboarding; client-supplied addresses are never trusted.
     if (address !== stored) return Response.json({ error: 'Wallet is not linked to this account.' }, { status: 403 });

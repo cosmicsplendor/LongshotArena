@@ -10,7 +10,14 @@ interface Props {
   ranksOnly?: boolean;
   live?: boolean;
 }
-
+function timeAgo(t: number | string | Date) {
+  const m = Math.floor((Date.now() - new Date(t).getTime()) / 60000);
+  if (m < 1) return "just now";
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ago`;
+  return `${Math.floor(h / 24)}d ago`;
+}
 function CoinIcon({ coin, slug }: { coin?: CoinSummary; slug: string }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => { setFailed(false); }, [coin?.image]);
@@ -247,8 +254,8 @@ export function PortfolioView({ lockedAt, lineups, coins, ranksOnly = false, liv
   const scaleMaxPct = maxAbsPct <= 0.05
     ? 0.05
     : maxAbsPct < 0.1
-    ? Math.ceil(maxAbsPct * 100) / 100
-    : Math.ceil(maxAbsPct * 10) / 10;
+      ? Math.ceil(maxAbsPct * 100) / 100
+      : Math.ceil(maxAbsPct * 10) / 10;
   const scaleLabel = scaleMaxPct.toFixed(scaleMaxPct < 0.1 ? 2 : 1);
   const totalPct = pctInfo(totalChangePct);
   const activeLoading = activeView === 'bars' ? pricesLoading : chartLoading;
@@ -258,8 +265,8 @@ export function PortfolioView({ lockedAt, lineups, coins, ranksOnly = false, liv
     <div className="portfolio">
       {/* Aggregate header */}
       <div className="portfolio-header">
-        <div>
-          <div className="portfolio-label" style={{marginTop: 20}}>Today's portfolio value (Virtual USD)</div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="portfolio-label" style={{ marginTop: 20 }}>Today's portfolio value (Virtual USD)</div>
           <div className="portfolio-total">
             {hasLivePrices ? (
               <>
@@ -277,9 +284,8 @@ export function PortfolioView({ lockedAt, lineups, coins, ranksOnly = false, liv
               </>
             )}
           </div>
-          <div className="portfolio-entered" title={new Date(lockedAt).toLocaleString()}>
-            Entered at <strong>{enteredAt}</strong> · Earliest entry wins ties · Data provided by CoinGecko
-          </div>
+          {/* · Earliest entry wins ties  */}
+         
         </div>
         <div className="portfolio-tools">
           <div className="portfolio-toolbar">
@@ -313,7 +319,21 @@ export function PortfolioView({ lockedAt, lineups, coins, ranksOnly = false, liv
           </div>
         </div>
       </div>
+      <div className="portfolio-header" style={{ flexWrap: 'wrap', marginTop: -20 }}>
+        <div>{/* label + total, without the entered row */}</div>
+        <div className="portfolio-tools">{/* unchanged */}</div>
 
+        <div
+          className="portfolio-entered"
+          title={new Date(lockedAt).toLocaleString()}
+          style={{ display: 'flex', justifyContent: 'space-between', flexBasis: '100%' }}
+        >
+          <span suppressHydrationWarning style={{ fontVariantNumeric: 'tabular-nums' }}>
+            Entered <strong>{timeAgo(lockedAt)}</strong>
+          </span>
+          <span>Data provided by <strong>CoinGecko</strong></span>
+        </div>
+      </div>
       <div className="portfolio-view-panel">
         {activeView === 'bars' && (
           <div className="portfolio-bars-content" ref={barsContentRef}>
@@ -560,62 +580,62 @@ function ChartCanvas({ lockedAt, data, lineups, prices, coins }: {
     <div className="chart-wrap">
       <div className="chart-box" ref={boxRef}>
         <svg viewBox={`0 0 ${W} ${H}`} className="chart-svg" role="img" aria-label="Portfolio performance chart">
-        {/* Horizontal grid + percent labels */}
-        {yTickVals.map((v) => {
-          const isZero = Math.abs(v) < 1e-9;
-          return (
-            <g key={`hg-${v}`}>
-              {!isZero && (
-                <line
-                  x1={PADL} x2={W - PADR} y1={yOfPct(v)} y2={yOfPct(v)}
-                  stroke="var(--border)" strokeWidth={1}
-                />
-              )}
-              <text
-                x={PADL - 8} y={yOfPct(v) + 3} fontSize={9}
-                fill={isZero ? 'var(--text-2)' : 'var(--muted)'}
-                fontWeight={isZero ? 600 : 400}
-                textAnchor="end"
-              >
-                {isZero ? '0%' : `${v > 0 ? '+' : '-'}${Math.abs(v).toFixed(labelDecimals)}%`}
-              </text>
-            </g>
-          );
-        })}
-        {/* Zero reference line */}
-        <line x1={PADL} x2={W - PADR} y1={yOfPct(0)} y2={yOfPct(0)}
-          stroke="var(--border-2)" strokeWidth={1.2} />
-        {/* Time axis ticks */}
-        {ticks.map((t, i) => (
-          <text
-            key={t}
-            x={xOf(t)}
-            y={H - 2}
-            fontSize={9}
-            fill="var(--muted)"
-            textAnchor={i === 0 ? 'start' : i === ticks.length - 1 ? 'end' : 'middle'}
-          >
-            {new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-          </text>
-        ))}
-        {/* Lines */}
-        {series.map((s, i) => {
-          const d = s.points.map((p, j) => {
-            const x = xOf(p.timestamp);
-            const y = yOf(p.close / s.initialPrice);
-            return `${j === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`;
-          }).join(' ');
-          return <path key={s.slug} d={d} fill="none" stroke={COLORS[i % COLORS.length]} strokeWidth={1.2} strokeLinejoin="round" strokeLinecap="round" />;
-        })}
-        {/* Aggregate total line */}
-        <path
-          d={aggregate.map((p, j) => `${j === 0 ? 'M' : 'L'} ${xOf(p.timestamp).toFixed(1)} ${yOf(p.norm).toFixed(1)}`).join(' ')}
-          fill="none"
-          stroke="var(--text)"
-          strokeWidth={3.4}
-          strokeLinejoin="round"
-          strokeLinecap="round"
-        />
+          {/* Horizontal grid + percent labels */}
+          {yTickVals.map((v) => {
+            const isZero = Math.abs(v) < 1e-9;
+            return (
+              <g key={`hg-${v}`}>
+                {!isZero && (
+                  <line
+                    x1={PADL} x2={W - PADR} y1={yOfPct(v)} y2={yOfPct(v)}
+                    stroke="var(--border)" strokeWidth={1}
+                  />
+                )}
+                <text
+                  x={PADL - 8} y={yOfPct(v) + 3} fontSize={9}
+                  fill={isZero ? 'var(--text-2)' : 'var(--muted)'}
+                  fontWeight={isZero ? 600 : 400}
+                  textAnchor="end"
+                >
+                  {isZero ? '0%' : `${v > 0 ? '+' : '-'}${Math.abs(v).toFixed(labelDecimals)}%`}
+                </text>
+              </g>
+            );
+          })}
+          {/* Zero reference line */}
+          <line x1={PADL} x2={W - PADR} y1={yOfPct(0)} y2={yOfPct(0)}
+            stroke="var(--border-2)" strokeWidth={1.2} />
+          {/* Time axis ticks */}
+          {ticks.map((t, i) => (
+            <text
+              key={t}
+              x={xOf(t)}
+              y={H - 2}
+              fontSize={9}
+              fill="var(--muted)"
+              textAnchor={i === 0 ? 'start' : i === ticks.length - 1 ? 'end' : 'middle'}
+            >
+              {new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            </text>
+          ))}
+          {/* Lines */}
+          {series.map((s, i) => {
+            const d = s.points.map((p, j) => {
+              const x = xOf(p.timestamp);
+              const y = yOf(p.close / s.initialPrice);
+              return `${j === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`;
+            }).join(' ');
+            return <path key={s.slug} d={d} fill="none" stroke={COLORS[i % COLORS.length]} strokeWidth={1.2} strokeLinejoin="round" strokeLinecap="round" />;
+          })}
+          {/* Aggregate total line */}
+          <path
+            d={aggregate.map((p, j) => `${j === 0 ? 'M' : 'L'} ${xOf(p.timestamp).toFixed(1)} ${yOf(p.norm).toFixed(1)}`).join(' ')}
+            fill="none"
+            stroke="var(--text)"
+            strokeWidth={3.4}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
         </svg>
       </div>
       <div className="chart-legend">
@@ -634,8 +654,8 @@ function ChartCanvas({ lockedAt, data, lineups, prices, coins }: {
         {elapsedMs < 15 * 60 * 1000
           ? 'Two data points: lock price and current price.'
           : elapsedMs < 60 * 60 * 1000
-          ? '15-min granularity'
-          : 'Hourly snapshots'}
+            ? '15-min granularity'
+            : 'Hourly snapshots'}
       </p>
     </div>
   );

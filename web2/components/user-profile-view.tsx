@@ -139,10 +139,6 @@ export function UserProfileView({ username, profile, error }: Props) {
                       <span className="dash-label">SZN RANK</span>
                       <span className="user-profile-winnings-value">#{seasonStats.rank}</span>
                     </div>
-                    <div className="user-profile-winnings">
-                      <span className="dash-label">SZN P&L</span>
-                      <span className="user-profile-winnings-value">{seasonStats.portfolioValue.toFixed(2)} <em>$v</em></span>
-                    </div>
                   </>
                 )}
                 {seasonStatsError && <span className="hint" role="status">Season stats unavailable.</span>}

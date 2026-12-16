@@ -21,10 +21,12 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: Request) {
   try {
     const did = await requireUser(req);
-    const username = await redis.get<string>(`did:${did}`);
+    const [username, { currentDayId }] = await Promise.all([
+      redis.get<string>(`did:${did}`),
+      fetchGameState(),
+    ]);
     if (!username) return Response.json({ error: 'Claim a username first.' }, { status: 404 });
 
-    const { currentDayId } = await fetchGameState();
     const dayId = currentDayId.toString();
 
     const [locked, picked] = await Promise.all([
@@ -62,10 +64,12 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const did = await requireUser(req);
-    const username = await redis.get<string>(`did:${did}`);
+    const [username, { currentDayId }] = await Promise.all([
+      redis.get<string>(`did:${did}`),
+      fetchGameState(),
+    ]);
     if (!username) return Response.json({ error: 'Claim a username first.' }, { status: 404 });
 
-    const { currentDayId } = await fetchGameState();
     const dayId = currentDayId.toString();
 
     // Cannot edit picks after lock.

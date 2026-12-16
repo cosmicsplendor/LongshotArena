@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 
-export const SLOT_VALUE = 100 / 6;
+export const VIRTUAL_TOTAL = 1000;
+export const SLOT_VALUE = VIRTUAL_TOTAL / 6;
 
 export interface ScoreRow {
   username: string;
@@ -18,7 +19,7 @@ export function calculateDailyScore(
   lineup: Array<{ initialPrice: number; finalPrice: number }>,
 ): number {
   if (lineup.length !== 6) throw new Error('A qualifying lineup must contain exactly six picks');
-  const score = lineup.reduce((sum, pick) => {
+  const gross = lineup.reduce((sum, pick) => {
     if (
       !Number.isFinite(pick.initialPrice) ||
       !Number.isFinite(pick.finalPrice) ||
@@ -29,6 +30,8 @@ export function calculateDailyScore(
     }
     return sum + SLOT_VALUE * (pick.finalPrice / pick.initialPrice);
   }, 0);
+  // Score is P&L against the $1,000 bankroll, so it can be negative.
+  const score = gross - VIRTUAL_TOTAL;
   if (!Number.isFinite(score)) throw new Error('Daily lineup score is not finite');
   return score;
 }

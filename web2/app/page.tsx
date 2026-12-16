@@ -414,7 +414,7 @@ export default function Home() {
       <div className="home-boot">
         <LineupLoadingView />
       </div>
-      <div className="home-live">{live}</div>
+      <div className="home-live" style={{marginTop: -24}}>{live}</div>
     </>
   );
 }

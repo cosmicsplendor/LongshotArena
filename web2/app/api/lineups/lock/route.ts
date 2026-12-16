@@ -21,17 +21,21 @@ export const dynamic = 'force-dynamic';
 export async function POST(req: Request) {
   try {
     const did = await requireUser(req);
-    const username = await redis.get<string>(`did:${did}`);
+    const [username, { currentDayId }] = await Promise.all([
+      redis.get<string>(`did:${did}`),
+      fetchGameState(),
+    ]);
     if (!username) return Response.json({ error: 'Claim a username first.' }, { status: 404 });
 
-    const { currentDayId } = await fetchGameState();
     const dayId = currentDayId.toString();
 
     // Idempotent: already locked.
-    const existing = await redis.get(`lineups:${dayId}:${username}:locked`);
+    const [existing, picked] = await Promise.all([
+      redis.get(`lineups:${dayId}:${username}:locked`),
+      redis.get<string[]>(`lineups:${dayId}:${username}:picked`),
+    ]);
     if (existing) return Response.json(existing);
 
-    const picked = await redis.get<string[]>(`lineups:${dayId}:${username}:picked`);
     if (!picked || picked.length !== 6) {
       return Response.json({ error: 'You must have exactly 6 picks saved before locking.' }, { status: 400 });
     }

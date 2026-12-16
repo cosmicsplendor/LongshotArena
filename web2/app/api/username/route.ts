@@ -2,8 +2,7 @@ import { apiError, privy, redis, requireUser, validUsername } from '@/lib/server
 export const runtime = 'nodejs';
 export async function POST(req: Request) {
   try {
-    const did = await requireUser(req);
-    const body = await req.json();
+    const [did, body] = await Promise.all([requireUser(req), req.json()]);
     const username = typeof body.username === 'string' ? body.username.toLowerCase() : '';
     if (!validUsername(username)) return Response.json({ error: 'Use 3–20 lowercase letters, numbers, or underscores.' }, { status: 400 });
     const claim = await redis.eval<[string, string], number>(

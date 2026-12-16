@@ -11,11 +11,12 @@ import {
   sortSeason,
 } from '../src/core.js';
 
-test('daily valuation matches the six-pick leaderboard formula', () => {
+test('daily score is the P&L of the six-pick lineup against the virtual bankroll', () => {
   const score = calculateDailyScore(
     Array.from({ length: 6 }, () => ({ initialPrice: 10, finalPrice: 12 })),
   );
-  assert.equal(score, 120);
+  // 6 * (1000 / 6) * (12 / 10) = 1200 total, minus the 1000 bankroll = 200 P&L.
+  assert.ok(Math.abs(score - 200) < 1e-9, `expected ~200 P&L, got ${score}`);
 });
 
 test('daily ties use earliest lock and stable username ordering', () => {

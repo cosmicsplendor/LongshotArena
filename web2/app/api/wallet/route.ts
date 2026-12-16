@@ -2,8 +2,7 @@ import { apiError, privy, redis, requireUser } from '@/lib/server';
 export const runtime = 'nodejs';
 export async function POST(req: Request) {
   try {
-    const did = await requireUser(req);
-    const { address } = await req.json();
+    const [did, { address }] = await Promise.all([requireUser(req), req.json()]);
     if (typeof address !== 'string' || !address) return Response.json({ error: 'Invalid wallet address.' }, { status: 400 });
     const key = `wallet:${did}`;
     const existing = await redis.get<string>(key);

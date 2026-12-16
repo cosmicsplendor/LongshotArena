@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "next lint",
     "addSponsors": "node --env-file-if-exists=.env scripts/addSponsors.mjs",
-    "syncSeasonRanks": "node --env-file-if-exists=.env scripts/syncSeasonRanks.mjs"
+    "syncSeasonRanks": "node --env-file-if-exists=.env scripts/syncSeasonRanks.mjs",
+    "migrateToNew": "node --env-file-if-exists=.env scripts/migrateToNew.mjs"
   },
   "dependencies": {
     "@privy-io/node": "^0.6.0",
