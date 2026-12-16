@@ -283,12 +283,12 @@ export function PortfolioView({ lockedAt, lineups, coins, ranksOnly = false, liv
         </div>
         <div className="portfolio-tools">
           <div className="portfolio-toolbar">
-            <div className="tab-bar">
-              <button className={`tab-btn${activeView === 'bars' ? ' tab-active' : ''}`} onClick={() => setView('bars')}>Ranks</button>
-              {!ranksOnly && (
+            {!ranksOnly && (
+              <div className="tab-bar">
+                <button className={`tab-btn${activeView === 'bars' ? ' tab-active' : ''}`} onClick={() => setView('bars')}>Ranks</button>
                 <button className={`tab-btn${activeView === 'chart' ? ' tab-active' : ''}`} onClick={() => setView('chart')}>Chart</button>
-              )}
-            </div>
+              </div>
+            )}
             <button
               type="button"
               className={`portfolio-refresh${activeLoading ? ' is-loading' : ''}`}

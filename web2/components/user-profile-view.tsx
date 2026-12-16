@@ -50,19 +50,19 @@ export function UserProfileView({ username, profile, error }: Props) {
     <div className="stack" style={{ gap: 24 }}>
       <div className="row-between">
         <div className="season-head">
-          <Link href="/leaderboard" className="user-season-link">
-            {profile ? `S${profile.season} · Day ${profile.dayOfMonth} Leaderboard` : 'Leaderboard'} →
-          </Link>
+          {profile && (
+            <h2 className="user-season-label">S{profile.season} · Day {profile.dayOfMonth}</h2>
+          )}
         </div>
         <div className="header-account">
+          <Link href="/leaderboard" className="leaderboard-link">Leaderboard →</Link>
           <Link href="/" className="leaderboard-link">Home</Link>
           {authenticated ? (
             !meLoaded ? (
               <span className="loading-block user-nav-skel" aria-hidden="true" />
             ) : meUsername ? (
-              <Link href={`/users/${meUsername}`} className="user-nav-profile" aria-label="Your profile">
+              <Link href={`/users/${meUsername}`} className="user-nav-profile" aria-label="Your profile" title={`@${meUsername}`}>
                 <ProfileAvatar username={meUsername} photoUrl={currentPhoto} size={32} className="user-nav-avatar" />
-                <span className="user-nav-name">@{meUsername}</span>
               </Link>
             ) : ready ? (
               <Link href="/" className="leaderboard-link">Finish setup</Link>
@@ -84,7 +84,6 @@ export function UserProfileView({ username, profile, error }: Props) {
             <p className="muted">{error ?? `No player named @${username} exists.`}</p>
           </div>
           <div className="user-missing-links">
-            <Link href="/" className="icon-link">← Home</Link>
             <Link href="/leaderboard" className="icon-link">Leaderboard →</Link>
           </div>
         </section>

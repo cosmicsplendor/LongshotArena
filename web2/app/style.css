@@ -2853,18 +2853,11 @@ html[data-theme="dark"] .lb-name-link:hover {
 
 /* ---------- Public user profile ---------- */
 
-.user-season-link {
+.user-season-label {
+  margin: 0;
   font-size: clamp(18px, 2.5vw, 24px);
-  font-weight: 700;
   text-transform: uppercase;
   color: #08a86b;
-  text-decoration: none;
-  transition: color 0.16s ease;
-}
-
-.user-season-link:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
 }
 
 .user-nav-profile {
@@ -2875,15 +2868,6 @@ html[data-theme="dark"] .lb-name-link:hover {
   font-size: 13px;
   font-weight: 600;
   text-decoration: none;
-  transition: color 0.16s ease;
-}
-
-.user-nav-profile:hover .user-nav-name {
-  color: var(--accent-deep);
-}
-
-html[data-theme="dark"] .user-nav-profile:hover .user-nav-name {
-  color: var(--accent);
 }
 
 .user-nav-avatar {
@@ -2892,14 +2876,6 @@ html[data-theme="dark"] .user-nav-profile:hover .user-nav-name {
   border: 1px solid var(--border-2);
   object-fit: cover;
   flex: none;
-}
-
-.user-nav-name {
-  max-width: 140px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  transition: color 0.16s ease;
 }
 
 .user-nav-action {
@@ -2946,10 +2922,10 @@ html[data-theme="dark"] .user-nav-profile:hover .user-nav-name {
 
 .user-profile-name {
   margin: 0;
-  font-size: clamp(22px, 3.2vw, 28px);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
+  font-size: clamp(18px, 2.4vw, 22px);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
   overflow-wrap: anywhere;
 }
 
