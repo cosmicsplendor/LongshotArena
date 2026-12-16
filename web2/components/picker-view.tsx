@@ -8,7 +8,6 @@ import type { CoinSummary, LockedLineup, GameState, ConfigState } from '@/lib/ty
 
 interface Props {
   token: string;
-  wallet: string;
   onSeasonDay?: (label: string) => void;
 }
 
@@ -60,10 +59,10 @@ function CoinCircle({ coin, symbol }: { coin?: CoinSummary; symbol: string }) {
   return <span className="slot-logo slot-logo-fallback" aria-hidden="true">{symbol.slice(0, 3)}</span>;
 }
 
-export function PickerView({ token, wallet, onSeasonDay }: Props) {
+export function PickerView({ token, onSeasonDay }: Props) {
   const [gameState, setGameState] = useState<GameState | null>(null);
   const [config, setConfig] = useState<ConfigState | null>(null);
-  const [balance, setBalance] = useState<{ formatted: string; symbol: string } | null>(null);
+  const [winnings, setWinnings] = useState<{ formatted: string; symbol: string } | null>(null);
   const [vault, setVault] = useState<VaultState | null>(null);
   const [picks, setPicks] = useState<string[]>([]);
   const [locked, setLocked] = useState<LockedLineup | null>(null);
@@ -82,10 +81,10 @@ export function PickerView({ token, wallet, onSeasonDay }: Props) {
   useEffect(() => {
     void (async () => {
       try {
-        const [gs, cfg, bal, vaultData, lineup] = await Promise.all([
+        const [gs, cfg, earned, vaultData, lineup] = await Promise.all([
           fetch('/api/game/state').then((r) => r.json()) as Promise<GameState>,
           fetch('/api/game/config').then((r) => r.json()) as Promise<ConfigState>,
-          fetch(`/api/balance?address=${encodeURIComponent(wallet)}`).then((r) => r.json()),
+          authed('/api/winnings', token) as Promise<{ formatted: string; symbol: string }>,
           fetch('/api/game/vault').then((r) => r.json()) as Promise<VaultState>,
           authed('/api/lineups/pick', token) as Promise<{
             dayId: string;
@@ -96,7 +95,7 @@ export function PickerView({ token, wallet, onSeasonDay }: Props) {
         ]);
         setGameState(gs);
         setConfig(cfg);
-        setBalance(bal);
+        setWinnings(earned);
         if (Number.isFinite(vaultData.amount)) setVault(vaultData);
         if (gs?.currentSeason && gs?.currentDayOfMonth) {
           onSeasonDay?.(`S${gs.currentSeason} · Day ${gs.currentDayOfMonth}`);
@@ -116,7 +115,7 @@ export function PickerView({ token, wallet, onSeasonDay }: Props) {
         setLoading(false);
       }
     })();
-  }, [token, wallet, onSeasonDay]);
+  }, [token, onSeasonDay]);
 
   const persistPicks = useCallback((next: string[]) => {
     const snapshot = JSON.stringify(next);
@@ -206,7 +205,7 @@ export function PickerView({ token, wallet, onSeasonDay }: Props) {
       <div className="dashboard stack">
         <DashboardHeader
           gameState={gameState}
-          balance={balance}
+          winnings={winnings}
           vault={vault}
           secondsToResolution={secondsToResolution}
         />
@@ -223,7 +222,7 @@ export function PickerView({ token, wallet, onSeasonDay }: Props) {
     <div className="dashboard stack">
       <DashboardHeader
         gameState={gameState}
-        balance={balance}
+        winnings={winnings}
         vault={vault}
         secondsToResolution={secondsToResolution}
       />
@@ -354,13 +353,13 @@ export function PickerView({ token, wallet, onSeasonDay }: Props) {
 // ---------------------------------------------------------------------------
 // Shared dashboard header — prize hierarchy + countdown
 // ---------------------------------------------------------------------------
-function DashboardHeader({ gameState, balance, vault, secondsToResolution }: {
+function DashboardHeader({ gameState, winnings, vault, secondsToResolution }: {
   gameState: GameState | null;
-  balance: { formatted: string; symbol: string } | null;
+  winnings: { formatted: string; symbol: string } | null;
   vault: VaultState | null;
   secondsToResolution: number;
 }) {
-  const showWinnings = balance !== null;
+  const showWinnings = winnings !== null;
 
   return (
     <div className="dash-header card">
@@ -380,10 +379,10 @@ function DashboardHeader({ gameState, balance, vault, secondsToResolution }: {
       </div>
       {(showWinnings || vault) && (
         <div className="dash-secondary">
-          {showWinnings && balance && (
+          {showWinnings && winnings && (
             <div className="dash-meta">
               <span className="dash-label">Winnings</span>
-              <span className="dash-meta-value">${balance.formatted} <small>{balance.symbol}</small></span>
+              <span className="dash-meta-value">${winnings.formatted} <small>{winnings.symbol}</small></span>
             </div>
           )}
           {vault && (

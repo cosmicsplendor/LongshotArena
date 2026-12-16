@@ -379,7 +379,7 @@ export default function Home() {
             <AvatarMenu username={username} photoUrl={photoUrl} userId={userId} onLogout={() => void logout()} />
           </div>
         </div>
-        <PickerView token={accessToken} wallet={wallet} onSeasonDay={handleSeasonDay} />
+        <PickerView token={accessToken} onSeasonDay={handleSeasonDay} />
       </div>
     );
   } else {
