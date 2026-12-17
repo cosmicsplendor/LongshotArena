@@ -64,6 +64,19 @@ function loadCoins(): Promise<SwipeCoin[]> {
   return coinsPromise;
 }
 
+function preloadImage(src: string): Promise<void> {
+  if (!src) return Promise.resolve();
+  return new Promise((resolve) => {
+    const img = new Image();
+    const timer = setTimeout(resolve, 4000);
+    const done = () => { clearTimeout(timer); resolve(); };
+    img.onload = done;
+    img.onerror = done;
+    img.src = src;
+    if (img.complete) done();
+  });
+}
+
 function randomIndex(max: number): number {
   if (max <= 1) return 0;
   const buf = new Uint32Array(1);
@@ -207,6 +220,8 @@ export function SwipeDeck({ picks, slotCount, onPick, onClose }: Props) {
       poolRef.current = poolRef.current.filter((id) => !requested.has(id));
       if (poolRef.current.length === 0) setPoolDone(true);
       if (cards.length > 0) {
+        await Promise.all(cards.map((card) => preloadImage(card.image)));
+        if (!mountedRef.current) return;
         setQueue((current) => {
           const seen = new Set(current.map((card) => card.id));
           const additions = cards.filter((card) => !seen.has(card.id));
