@@ -3267,7 +3267,6 @@ html[data-theme="dark"] .lb-name-link:hover {
   z-index: 0;
   pointer-events: none;
   user-select: none;
-  transform: scale(0.96) translateY(8px);
 }
 
 .swipe-hint {
