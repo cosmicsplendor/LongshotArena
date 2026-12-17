@@ -12,11 +12,49 @@ function authHeaders(): HeadersInit {
     ? { 'x-cg-pro-api-key': API_KEY }
     : { 'x-cg-demo-api-key': API_KEY };
 }
+const STABLE = new Set(['usdt','usdc','dai','usde','fdusd','tusd','usdd','pyusd','usds','usd1','busd','frax','lusd','gusd','usdp','eurc','eurt']);
+const DERIVATIVE = /^(wrapped|staked|bridged|binance-peg|coinbase wrapped|lido|rocket pool)/i;
+export type MarketCoin = {
+  id: string; symbol: string; name: string; image: string;
+  market_cap: number | null; market_cap_rank: number | null;
+  total_volume: number | null; current_price: number | null;
+  price_change_percentage_1h_in_currency?: number | null;
+  price_change_percentage_24h_in_currency?: number | null;
+  price_change_percentage_7d_in_currency?: number | null;
+  sparkline_in_7d?: { price: number[] };
+};
+export async function getTopByVolume(limit = 200) {
+  const rows = await cg<MarketCoin[]>('/coins/markets', {
+    vs_currency: 'usd', order: 'volume_desc', per_page: 250, page: 1, sparkline: 'false',
+  });
+  return rows
+    .filter(c => !STABLE.has(c.symbol.toLowerCase()) && !DERIVATIVE.test(c.name))
+    .slice(0, limit)
+    .map(c => ({
+      id: c.id, symbol: c.symbol, name: c.name, image: c.image,
+      rank: c.market_cap_rank, volume: c.total_volume,
+    }));
+}
 
+export async function getMarketsByIds(ids: string[]) {
+  return cg<MarketCoin[]>('/coins/markets', {
+    vs_currency: 'usd', ids: ids.join(','), sparkline: 'true',
+    price_change_percentage: '1h,24h,7d', per_page: 250,
+  });
+}
 // In-process cache — one Node process, shared across requests.
 interface CacheEntry<T> { data: T; expiresAt: number }
 const _cache = new Map<string, CacheEntry<unknown>>();
-
+async function cg<T>(path: string, params: Record<string, string | number>): Promise<T> {
+  const url = new URL(BASE + path);
+  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, String(v));
+  const res = await fetch(url, {
+    headers: { 'x-cg-pro-api-key': process.env.COINGECKO_API_KEY! },
+    cache: 'no-store',
+  });
+  if (!res.ok) throw new Error(`CoinGecko ${path} ${res.status}`);
+  return res.json() as Promise<T>;
+}
 async function cgFetch<T>(path: string, params: Record<string, string> = {}, ttlMs = 60_000): Promise<T> {
   const url = new URL(`${BASE}${path}`);
   Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
