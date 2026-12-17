@@ -249,8 +249,9 @@ export function SwipeDeck({ picks, slotCount, onPick, onClose }: Props) {
     [queue, picks],
   );
   const current = visibleQueue[0] ?? null;
+  const stack = visibleQueue.slice(0, 2);
   const upcomingImages = useMemo(
-    () => visibleQueue.slice(1, 4).map((card) => card.image).filter(Boolean),
+    () => visibleQueue.slice(1).map((card) => card.image).filter(Boolean),
     [visibleQueue],
   );
 
@@ -376,90 +377,97 @@ export function SwipeDeck({ picks, slotCount, onPick, onClose }: Props) {
 
   let body: ReactNode = null;
   if (current) {
-    const card = current;
     body = (
-      <div
-        key={card.id}
-        className={`swipe-card${dragging ? ' swipe-card-dragging' : ''}${exitDir !== 0 ? ' swipe-card-exiting' : ''}`}
-        style={{ transform: dragX !== 0 ? `translateX(${dragX}px) rotate(${Math.max(-24, Math.min(24, dragX * 0.035))}deg)` : undefined }}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={(event) => endDrag(event, false)}
-        onPointerCancel={(event) => endDrag(event, true)}
-      >
-        <span className="swipe-hint swipe-hint-skip" style={{ opacity: skipHintOpacity }} aria-hidden="true">Skip</span>
-        <span className="swipe-hint swipe-hint-pick" style={{ opacity: pickHintOpacity }} aria-hidden="true">Pick</span>
+      <div className="swipe-stack">
+        {stack.map((card, index) => {
+          const isTop = index === 0;
+          return (
+            <div
+              key={card.id}
+              className={`swipe-card${isTop ? '' : ' swipe-card-back'}${isTop && dragging ? ' swipe-card-dragging' : ''}${isTop && exitDir !== 0 ? ' swipe-card-exiting' : ''}`}
+              style={isTop && dragX !== 0 ? { transform: `translateX(${dragX}px) rotate(${Math.max(-24, Math.min(24, dragX * 0.035))}deg)` } : undefined}
+              aria-hidden={isTop ? undefined : true}
+              onPointerDown={isTop ? onPointerDown : undefined}
+              onPointerMove={isTop ? onPointerMove : undefined}
+              onPointerUp={isTop ? (event) => endDrag(event, false) : undefined}
+              onPointerCancel={isTop ? (event) => endDrag(event, true) : undefined}
+            >
+              <span className="swipe-hint swipe-hint-skip" style={{ opacity: isTop ? skipHintOpacity : 0 }} aria-hidden="true">Skip</span>
+              <span className="swipe-hint swipe-hint-pick" style={{ opacity: isTop ? pickHintOpacity : 0 }} aria-hidden="true">Pick</span>
 
-        <div className="swipe-card-top">
-          <img
-            src={card.image}
-            alt=""
-            width={42}
-            height={42}
-            className="swipe-logo"
-            draggable={false}
-          />
-          <div className="swipe-id">
-            <span className="swipe-name">{card.name}</span>
-            <span className="swipe-symbol">{card.symbol.toUpperCase()}</span>
-          </div>
-        </div>
+              <div className="swipe-card-top">
+                <img
+                  src={card.image}
+                  alt=""
+                  width={42}
+                  height={42}
+                  className="swipe-logo"
+                  draggable={false}
+                />
+                <div className="swipe-id">
+                  <span className="swipe-name">{card.name}</span>
+                  <span className="swipe-symbol">{card.symbol.toUpperCase()}</span>
+                </div>
+              </div>
 
-        <SparklineSvg data={card.sparkline} className="swipe-sparkline" ariaLabel={`${card.name} 7-day price trend`} />
+              <SparklineSvg data={card.sparkline} className="swipe-sparkline" ariaLabel={`${card.name} 7-day price trend`} />
 
-        <div className="swipe-changes">
-          <div className="swipe-change">
-            <span className="swipe-change-label">1h</span>
-            <span className={`swipe-change-value pct ${pctTone(card.change1h)}`}>{formatPct(card.change1h)}</span>
-          </div>
-          <div className="swipe-change">
-            <span className="swipe-change-label">24h</span>
-            <span className={`swipe-change-value pct ${pctTone(card.change24h)}`}>{formatPct(card.change24h)}</span>
-          </div>
-          <div className="swipe-change">
-            <span className="swipe-change-label">7d</span>
-            <span className={`swipe-change-value pct ${pctTone(card.change7d)}`}>{formatPct(card.change7d)}</span>
-          </div>
-        </div>
+              <div className="swipe-changes">
+                <div className="swipe-change">
+                  <span className="swipe-change-label">1h</span>
+                  <span className={`swipe-change-value pct ${pctTone(card.change1h)}`}>{formatPct(card.change1h)}</span>
+                </div>
+                <div className="swipe-change">
+                  <span className="swipe-change-label">24h</span>
+                  <span className={`swipe-change-value pct ${pctTone(card.change24h)}`}>{formatPct(card.change24h)}</span>
+                </div>
+                <div className="swipe-change">
+                  <span className="swipe-change-label">7d</span>
+                  <span className={`swipe-change-value pct ${pctTone(card.change7d)}`}>{formatPct(card.change7d)}</span>
+                </div>
+              </div>
 
-        <div className="swipe-fundamentals">
-          <div className="swipe-fundamental">
-            <span className="swipe-fundamental-label">Market cap</span>
-            <span className="swipe-fundamental-value">{formatCompactUsd(card.marketCap)}</span>
-          </div>
-          <div className="swipe-fundamental">
-            <span className="swipe-fundamental-label">24h volume</span>
-            <span className="swipe-fundamental-value">{formatCompactUsd(card.volume)}</span>
-          </div>
-        </div>
+              <div className="swipe-fundamentals">
+                <div className="swipe-fundamental">
+                  <span className="swipe-fundamental-label">Market cap</span>
+                  <span className="swipe-fundamental-value">{formatCompactUsd(card.marketCap)}</span>
+                </div>
+                <div className="swipe-fundamental">
+                  <span className="swipe-fundamental-label">24h volume</span>
+                  <span className="swipe-fundamental-value">{formatCompactUsd(card.volume)}</span>
+                </div>
+              </div>
 
-        <div className="swipe-stats">
-          <div className="swipe-stat">
-            <span className="swipe-stat-label">Avg daily range</span>
-            <span className="swipe-stat-value">{formatFractionPct(card.stats?.avgDailyRange)}</span>
-          </div>
-          <div className="swipe-stat">
-            <span className="swipe-stat-label">Today vs 7d avg</span>
-            <span className="swipe-stat-value">{formatRatio(card.stats?.rangeRatio)}</span>
-          </div>
-          <div className="swipe-stat">
-            <span className="swipe-stat-label">Today range</span>
-            <span className="swipe-stat-value">{formatFractionPct(card.stats?.todayRange)}</span>
-          </div>
-          <div className="swipe-stat">
-            <span className="swipe-stat-label">7d range position</span>
-            <span className="swipe-stat-value">{formatPosition(card.stats?.positionInRange)}</span>
-          </div>
-        </div>
+              <div className="swipe-stats">
+                <div className="swipe-stat">
+                  <span className="swipe-stat-label">Avg daily range</span>
+                  <span className="swipe-stat-value">{formatFractionPct(card.stats?.avgDailyRange)}</span>
+                </div>
+                <div className="swipe-stat">
+                  <span className="swipe-stat-label">Today vs 7d avg</span>
+                  <span className="swipe-stat-value">{formatRatio(card.stats?.rangeRatio)}</span>
+                </div>
+                <div className="swipe-stat">
+                  <span className="swipe-stat-label">Today range</span>
+                  <span className="swipe-stat-value">{formatFractionPct(card.stats?.todayRange)}</span>
+                </div>
+                <div className="swipe-stat">
+                  <span className="swipe-stat-label">7d range position</span>
+                  <span className="swipe-stat-value">{formatPosition(card.stats?.positionInRange)}</span>
+                </div>
+              </div>
 
-        <div className="swipe-tags" aria-label={card.tags.length > 0 ? 'Signals' : undefined}>
-          {card.tags.map((tag) => (
-            <div className="swipe-tag" key={tag.tag}>
-              <span className="swipe-tag-chip">{tag.tag}</span>
-              <span className="swipe-tag-why">{tag.why}</span>
+              <div className="swipe-tags" aria-label={card.tags.length > 0 ? 'Signals' : undefined}>
+                {card.tags.map((tag) => (
+                  <div className="swipe-tag" key={tag.tag}>
+                    <span className="swipe-tag-chip">{tag.tag}</span>
+                    <span className="swipe-tag-why">{tag.why}</span>
+                  </div>
+                ))}
+              </div>
             </div>
-          ))}
-        </div>
+          );
+        })}
       </div>
     );
   } else if (error) {

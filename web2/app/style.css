@@ -3229,8 +3229,17 @@ html[data-theme="dark"] .lb-name-link:hover {
   flex: none;
 }
 
+.swipe-stack {
+  display: grid;
+}
+
+.swipe-stack > .swipe-card {
+  grid-area: 1 / 1;
+}
+
 .swipe-card {
   position: relative;
+  z-index: 1;
   display: grid;
   gap: 11px;
   padding: 14px;
@@ -3242,24 +3251,23 @@ html[data-theme="dark"] .lb-name-link:hover {
   cursor: grab;
   will-change: transform;
   transition: transform 0.18s ease;
-  animation: swipeCardIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@keyframes swipeCardIn {
-  from { transform: translateX(100%); }
-  to { transform: translateX(0); }
 }
 
 .swipe-card-dragging {
   cursor: grabbing;
   transition: none;
-  animation: none;
 }
 
 .swipe-card-exiting {
   pointer-events: none;
   transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-  animation: none;
+}
+
+.swipe-card-back {
+  z-index: 0;
+  pointer-events: none;
+  user-select: none;
+  transform: scale(0.96) translateY(8px);
 }
 
 .swipe-hint {
@@ -3596,6 +3604,5 @@ html[data-theme="dark"] .swipe-tag-chip {
 
   .swipe-card {
     transition: none;
-    animation: none;
   }
 }
