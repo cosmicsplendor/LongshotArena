@@ -3260,7 +3260,6 @@ html[data-theme="dark"] .lb-name-link:hover {
 
 .swipe-card-exiting {
   pointer-events: none;
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .swipe-card-back {
