@@ -3341,7 +3341,7 @@ html[data-theme="dark"] .lb-name-link:hover {
 }
 
 .swipe-hint-pick {
-  right: 10px;
+  left: 10px;
   color: var(--accent-deep);
 }
 
@@ -3350,7 +3350,7 @@ html[data-theme="dark"] .swipe-hint-pick {
 }
 
 .swipe-hint-skip {
-  left: 10px;
+  right: 10px;
   color: #f87171;
 }
 
