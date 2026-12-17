@@ -44,6 +44,7 @@ const BATCH_SIZE = 5;
 const REFILL_THRESHOLD = 2;
 const CLOSE_DELAY_MS = 400;
 const NOTICE_MS = 1600;
+const SWIPE_EXIT_MS = 280;
 
 let coinsPromise: Promise<SwipeCoin[]> | null = null;
 
@@ -121,6 +122,7 @@ export function SwipeDeck({ picks, slotCount, onPick, onClose }: Props) {
   const [fullNotice, setFullNotice] = useState(false);
   const [dragX, setDragX] = useState(0);
   const [dragging, setDragging] = useState(false);
+  const [exitDir, setExitDir] = useState<-1 | 0 | 1>(0);
 
   const dialogRef = useRef<HTMLDivElement>(null);
   const picksRef = useRef(picks);
@@ -132,7 +134,9 @@ export function SwipeDeck({ picks, slotCount, onPick, onClose }: Props) {
   const mountedRef = useRef(true);
   const closingRef = useRef(false);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const exitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const animatingRef = useRef(false);
   const preloadedRef = useRef<Set<string>>(new Set());
   const dragRef = useRef<{ pointerId: number; startX: number } | null>(null);
 
@@ -213,6 +217,7 @@ export function SwipeDeck({ picks, slotCount, onPick, onClose }: Props) {
       cancelled = true;
       mountedRef.current = false;
       if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+      if (exitTimerRef.current) clearTimeout(exitTimerRef.current);
       if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
     };
   }, [requestNext]);
@@ -273,33 +278,44 @@ export function SwipeDeck({ picks, slotCount, onPick, onClose }: Props) {
     }, NOTICE_MS);
   }, []);
 
-  const pickCard = useCallback((card: SwipeCard) => {
+  const animateExit = useCallback((card: SwipeCard, action: 'pick' | 'skip') => {
+    if (animatingRef.current || closingRef.current) return;
     const livePicks = picksRef.current;
-    if (livePicks.length >= slotCount) {
-      showFullNotice();
-      return;
+    if (action === 'pick') {
+      if (livePicks.length >= slotCount) {
+        showFullNotice();
+        return;
+      }
+      if (livePicks.includes(card.id)) {
+        setQueue((q) => q.filter((c) => c.id !== card.id));
+        return;
+      }
     }
-    if (closingRef.current) return;
-    if (livePicks.includes(card.id)) {
+    const dir = action === 'pick' ? 1 : -1;
+    const distance = (typeof window !== 'undefined' ? window.innerWidth : 640) + 120;
+    const finalPick = action === 'pick' && livePicks.length + 1 >= slotCount;
+    animatingRef.current = true;
+    setDragging(false);
+    setExitDir(dir);
+    setDragX(dir * distance);
+    if (exitTimerRef.current) clearTimeout(exitTimerRef.current);
+    exitTimerRef.current = setTimeout(() => {
+      if (!mountedRef.current) return;
+      if (action === 'pick') {
+        onPick(card);
+        if (finalPick) {
+          closingRef.current = true;
+          closeTimerRef.current = setTimeout(() => {
+            if (mountedRef.current) onClose();
+          }, CLOSE_DELAY_MS);
+        }
+      }
       setQueue((q) => q.filter((c) => c.id !== card.id));
-      return;
-    }
-    onPick(card);
-    setQueue((q) => q.filter((c) => c.id !== card.id));
-    setDragX(0);
-    if (livePicks.length + 1 >= slotCount) {
-      closingRef.current = true;
-      closeTimerRef.current = setTimeout(() => {
-        if (mountedRef.current) onClose();
-      }, CLOSE_DELAY_MS);
-    }
+      setExitDir(0);
+      setDragX(0);
+      animatingRef.current = false;
+    }, SWIPE_EXIT_MS);
   }, [onPick, onClose, slotCount, showFullNotice]);
-
-  const skipCard = useCallback((card: SwipeCard) => {
-    if (closingRef.current) return;
-    setQueue((q) => q.filter((c) => c.id !== card.id));
-    setDragX(0);
-  }, []);
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
@@ -310,18 +326,18 @@ export function SwipeDeck({ picks, slotCount, onPick, onClose }: Props) {
       }
       if (event.key === 'ArrowRight') {
         event.preventDefault();
-        if (current) pickCard(current);
+        if (current) animateExit(current, 'pick');
       } else if (event.key === 'ArrowLeft') {
         event.preventDefault();
-        if (current) skipCard(current);
+        if (current) animateExit(current, 'skip');
       }
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [current, pickCard, skipCard, onClose]);
+  }, [current, animateExit, onClose]);
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (!current || closingRef.current) return;
+    if (!current || closingRef.current || animatingRef.current) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     dragRef.current = { pointerId: event.pointerId, startX: event.clientX };
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -344,11 +360,11 @@ export function SwipeDeck({ picks, slotCount, onPick, onClose }: Props) {
     const threshold = Math.min(110, Math.max(56, width * 0.22));
     if (!cancelled && current) {
       if (dx >= threshold) {
-        pickCard(current);
+        animateExit(current, 'pick');
         return;
       }
       if (dx <= -threshold) {
-        skipCard(current);
+        animateExit(current, 'skip');
         return;
       }
     }
@@ -364,8 +380,8 @@ export function SwipeDeck({ picks, slotCount, onPick, onClose }: Props) {
     body = (
       <div
         key={card.id}
-        className={`swipe-card${dragging ? ' swipe-card-dragging' : ''}`}
-        style={{ transform: dragX !== 0 ? `translateX(${dragX}px) rotate(${dragX * 0.035}deg)` : undefined }}
+        className={`swipe-card${dragging ? ' swipe-card-dragging' : ''}${exitDir !== 0 ? ' swipe-card-exiting' : ''}`}
+        style={{ transform: dragX !== 0 ? `translateX(${dragX}px) rotate(${Math.max(-24, Math.min(24, dragX * 0.035))}deg)` : undefined }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={(event) => endDrag(event, false)}
@@ -517,14 +533,14 @@ export function SwipeDeck({ picks, slotCount, onPick, onClose }: Props) {
           <div className="swipe-actions">
             <Button
               variant="secondary"
-              onClick={() => skipCard(current)}
+              onClick={() => animateExit(current, 'skip')}
               aria-label={`Skip ${current.name}`}
             >
               Skip
             </Button>
             <Button
               variant="primary"
-              onClick={() => pickCard(current)}
+              onClick={() => animateExit(current, 'pick')}
               aria-label={`Pick ${current.name}`}
             >
               Pick
