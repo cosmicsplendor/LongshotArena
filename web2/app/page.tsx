@@ -10,7 +10,11 @@ import { PickerView } from '@/components/picker-view';
 async function api(path: string, token: string, init?: RequestInit) {
   const response = await fetch(path, { ...init, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...init?.headers } });
   const data = await response.json();
-  if (!response.ok) throw new Error((data as { error?: string }).error ?? 'Request failed');
+  if (!response.ok) {
+    const error = new Error((data as { error?: string }).error ?? 'Request failed') as Error & { status?: number };
+    error.status = response.status;
+    throw error;
+  }
   return data;
 }
 
@@ -273,14 +277,18 @@ export default function Home() {
     void (async () => {
       try {
         const token = (await getAccessToken())!;
+        if (cancelled) return;
+        setAccessToken(token);
         const me = await api('/api/me', token);
         if (cancelled) return;
         setUsername(me.username ?? null);
         setWallet(me.wallet ?? null);
-        setAccessToken(token);
       } catch (error) {
         if (cancelled) return;
-        if (error instanceof Error && !error.message.includes('Username not claimed')) setStatus({ kind: 'error', text: error.message });
+        // 404 means no username claimed yet; the claim form handles onboarding.
+        if (!(error instanceof Error && (error as Error & { status?: number }).status === 404)) {
+          setStatus({ kind: 'error', text: error instanceof Error ? error.message : 'Could not load profile.' });
+        }
       } finally {
         if (!cancelled) setProfileLoading(false);
       }
@@ -362,7 +370,7 @@ export default function Home() {
         </div>
       </section>
     );
-  } else if (profileLoading || (!username && !wallet && !accessToken)) {
+  } else if (profileLoading || !accessToken) {
     live = <LineupLoadingView />;
   } else if (username && wallet && accessToken) {
 
@@ -400,7 +408,10 @@ export default function Home() {
           <Button type="submit" loading={claiming} loadingText="Creating wallet…" full>Claim username</Button>
         </form>
       ) : (
-        <p className="muted hint">Setting up your wallet…</p>
+        <form className="stack" onSubmit={(e) => void claim(e)}>
+          <p className="muted hint">@{username} is claimed, but your wallet setup did not finish. Create it to start playing.</p>
+          <Button type="submit" loading={claiming} loadingText="Creating wallet…" full>Create wallet</Button>
+        </form>
       )}
       {status && <p className={`status ${status.kind === 'error' ? 'status-error' : status.kind === 'ok' ? 'status-ok' : ''}`} role="status">{status.text}</p>}
       <div className="divider" />
