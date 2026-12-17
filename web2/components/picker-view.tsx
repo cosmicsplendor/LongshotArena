@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/button';
 import { CountdownTimer } from '@/components/countdown-timer';
 import { SearchModal } from '@/components/search-modal';
+import { SwipeDeck } from '@/components/swipe-deck';
 import { PortfolioView } from '@/components/portfolio-view';
 import type { CoinSummary, LockedLineup, GameState, ConfigState } from '@/lib/types';
 
@@ -12,6 +13,7 @@ interface Props {
 }
 
 type Status = { kind: 'info' | 'ok' | 'error'; text: string };
+type PickableCoin = Pick<CoinSummary, 'id' | 'symbol' | 'name' | 'image'>;
 type SaveState = 'idle' | 'saving' | 'saved' | 'error';
 type VaultState = {
   formatted: string;
@@ -68,6 +70,7 @@ export function PickerView({ token, onSeasonDay }: Props) {
   const [locked, setLocked] = useState<LockedLineup | null>(null);
   const [coinCache, setCoinCache] = useState<Record<string, CoinSummary>>({});
   const [showSearch, setShowSearch] = useState(false);
+  const [showDeck, setShowDeck] = useState(false);
   const [confirmingLock, setConfirmingLock] = useState(false);
   const [status, setStatus] = useState<Status | null>(null);
   const [saveState, setSaveState] = useState<SaveState>('idle');
@@ -154,11 +157,20 @@ export function PickerView({ token, onSeasonDay }: Props) {
     return () => window.removeEventListener('keydown', handler);
   }, [confirmingLock, locking]);
 
-  const addPick = useCallback((coin: CoinSummary) => {
+  const addPick = useCallback((coin: PickableCoin) => {
     if (locking || confirmingLock) return;
     if (picks.includes(coin.id)) return;
     if (picks.length >= SLOT_COUNT) { setStatus({ kind: 'error', text: 'You already have 6 picks. Remove one first.' }); return; }
-    setCoinCache((c) => ({ ...c, [coin.id]: coin }));
+    setCoinCache((c) => ({
+      ...c,
+      [coin.id]: {
+        current_price: 0,
+        price_change_percentage_24h: 0,
+        market_cap: 0,
+        total_volume: 0,
+        ...coin,
+      },
+    }));
     setPicks((p) => [...p, coin.id]);
   }, [picks, locking, confirmingLock]);
 
@@ -255,8 +267,9 @@ export function PickerView({ token, onSeasonDay }: Props) {
                 key={`empty-${i}`}
                 type="button"
                 className="lineup-slot lineup-slot-empty"
-                onClick={() => setShowSearch(true)}
+                onClick={() => setShowDeck(true)}
                 aria-label={`Add pick ${i + 1}`}
+                aria-haspopup="dialog"
                 disabled={locking || confirmingLock}
               >
                 <span className="slot-circle-empty" aria-hidden="true">+</span>
@@ -305,6 +318,15 @@ export function PickerView({ token, onSeasonDay }: Props) {
           onSelect={addPick}
           onClose={() => setShowSearch(false)}
           disabledIds={picks}
+        />
+      )}
+
+      {showDeck && !locking && !confirmingLock && (
+        <SwipeDeck
+          picks={picks}
+          slotCount={SLOT_COUNT}
+          onPick={addPick}
+          onClose={() => setShowDeck(false)}
         />
       )}
 
