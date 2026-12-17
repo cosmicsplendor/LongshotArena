@@ -42,6 +42,26 @@ function coinSymbol(slug: string, coin?: CoinSummary): string {
   return coin?.symbol ? coin.symbol.toUpperCase() : slug.split('-')[0].toUpperCase();
 }
 
+function StatusMessage({ status, onDismiss }: { status: Status; onDismiss: () => void }) {
+  useEffect(() => {
+    if (status.kind !== 'ok') return;
+    const timer = window.setTimeout(onDismiss, 5000);
+    return () => window.clearTimeout(timer);
+  }, [status, onDismiss]);
+
+  return (
+    <div
+      className={`status ${status.kind === 'error' ? 'status-error' : status.kind === 'ok' ? 'status-ok' : ''}`}
+      role="status"
+    >
+      <span className="status-text">{status.text}</span>
+      <button type="button" className="status-dismiss" onClick={onDismiss} aria-label="Dismiss message">
+        ×
+      </button>
+    </div>
+  );
+}
+
 function CoinCircle({ coin, symbol }: { coin?: CoinSummary; symbol: string }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => { setFailed(false); }, [coin?.image]);
@@ -79,6 +99,7 @@ export function PickerView({ token, onSeasonDay }: Props) {
 
   const lastSavedRef = useRef('[]');
   const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const dismissStatus = useCallback(() => setStatus(null), []);
 
   // Load everything in parallel on mount.
   useEffect(() => {
@@ -221,7 +242,7 @@ export function PickerView({ token, onSeasonDay }: Props) {
           vault={vault}
           secondsToResolution={secondsToResolution}
         />
-        {status && <p className={`status ${status.kind === 'error' ? 'status-error' : 'status-ok'}`} role="status">{status.text}</p>}
+        {status && <StatusMessage status={status} onDismiss={dismissStatus} />}
         <PortfolioView lockedAt={locked.lockedAt} lineups={locked.lineups} coins={coinCache} />
       </div>
     );
@@ -239,7 +260,7 @@ export function PickerView({ token, onSeasonDay }: Props) {
         secondsToResolution={secondsToResolution}
       />
 
-      {status && <p className={`status ${status.kind === 'error' ? 'status-error' : status.kind === 'ok' ? 'status-ok' : ''}`} role="status">{status.text}</p>}
+      {status && <StatusMessage status={status} onDismiss={dismissStatus} />}
 
       {/* Search trigger */}
       <div className="picker-search-row">
