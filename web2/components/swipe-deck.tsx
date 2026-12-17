@@ -114,6 +114,48 @@ function formatPosition(value: number | null | undefined): string {
   return `${Math.round(clamped * 100)}%`;
 }
 
+function SwipeCardSkeleton() {
+  return (
+    <div className="swipe-stack" role="status" aria-label="Loading cards">
+      <div className="swipe-card swipe-card-skeleton" aria-hidden="true">
+        <div className="swipe-card-top">
+          <span className="loading-block swipe-skeleton-logo" />
+          <div className="swipe-id">
+            <span className="loading-block swipe-skeleton-name" />
+            <span className="loading-block swipe-skeleton-symbol" />
+          </div>
+        </div>
+        <span className="loading-block swipe-skeleton-sparkline" />
+        <div className="swipe-changes">
+          {Array.from({ length: 3 }, (_, i) => (
+            <div className="swipe-change" key={i}>
+              <span className="loading-block swipe-skeleton-label" />
+              <span className="loading-block swipe-skeleton-change" />
+            </div>
+          ))}
+        </div>
+        <div className="swipe-fundamentals">
+          {Array.from({ length: 2 }, (_, i) => (
+            <div className="swipe-fundamental" key={i}>
+              <span className="loading-block swipe-skeleton-label" />
+              <span className="loading-block swipe-skeleton-fundamental" />
+            </div>
+          ))}
+        </div>
+        <div className="swipe-stats">
+          {Array.from({ length: 4 }, (_, i) => (
+            <div className="swipe-stat" key={i}>
+              <span className="loading-block swipe-skeleton-label" />
+              <span className="loading-block swipe-skeleton-stat" />
+            </div>
+          ))}
+        </div>
+        <div className="swipe-tags" />
+      </div>
+    </div>
+  );
+}
+
 export function SwipeDeck({ picks, slotCount, onPick, onClose }: Props) {
   const [queue, setQueue] = useState<SwipeCard[]>([]);
   const [busy, setBusy] = useState(true);
@@ -472,13 +514,6 @@ export function SwipeDeck({ picks, slotCount, onPick, onClose }: Props) {
     );
   } else if (error) {
     body = null;
-  } else if (busy) {
-    body = (
-      <div className="swipe-state">
-        <span className="spinner" aria-hidden="true" />
-        <span>Loading cards…</span>
-      </div>
-    );
   } else if (poolDone) {
     body = (
       <div className="swipe-state">
@@ -486,11 +521,7 @@ export function SwipeDeck({ picks, slotCount, onPick, onClose }: Props) {
       </div>
     );
   } else {
-    body = (
-      <div className="swipe-state">
-        <span className="spinner" aria-hidden="true" />
-      </div>
-    );
+    body = <SwipeCardSkeleton />;
   }
 
   return (
@@ -537,7 +568,7 @@ export function SwipeDeck({ picks, slotCount, onPick, onClose }: Props) {
           </div>
         )}
 
-        {current && (
+        {current ? (
           <div className="swipe-actions">
             <Button
               variant="secondary"
@@ -554,7 +585,12 @@ export function SwipeDeck({ picks, slotCount, onPick, onClose }: Props) {
               Pick
             </Button>
           </div>
-        )}
+        ) : !error && !poolDone ? (
+          <div className="swipe-actions" aria-hidden="true">
+            <span className="loading-block swipe-skeleton-btn" />
+            <span className="loading-block swipe-skeleton-btn" />
+          </div>
+        ) : null}
 
         <p className="swipe-notice" role="status" aria-live="polite">
           {fullNotice ? 'Lineup full' : ''}
