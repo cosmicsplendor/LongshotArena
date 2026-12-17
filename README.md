@@ -1,6 +1,9 @@
 # Longshot Arena
 
-Project: [Longshot Arena](https://longshot-arena-nrrl.vercel.app/)
+| Link | Description |
+| --- | --- |
+| [Latest build](https://longshot-arena-nrrl.vercel.app/) | The current, continuously updated project build |
+| [Hackathon submission](https://longshot-arena-4owzqovy9-xtropias-projects.vercel.app/) | The build frozen at hackathon submission time |
 
 Solana/Anchor program for daily and monthly USDC prizes.
 
