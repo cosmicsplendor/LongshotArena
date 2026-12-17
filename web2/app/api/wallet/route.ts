@@ -1,28 +1,33 @@
 import { apiError, privy, redis, requireUser } from '@/lib/server';
 export const runtime = 'nodejs';
 
-// Embedded wallets created client-side can take a moment to appear on the Privy user record.
-async function ownsWallet(did: string, address: string): Promise<boolean> {
-  for (let attempt = 0; attempt < 5; attempt++) {
-    if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, attempt * 300));
-    const user = await privy.users()._get(did);
-    const owned = user.linked_accounts.some((account) => account.type === 'wallet' && account.chain_type === 'solana' && account.wallet_client === 'privy' && account.address === address);
-    if (owned) return true;
+// Embedded wallets created client-side can take a few seconds to appear on the Privy user record.
+async function findOwnedWallet(did: string, preferred?: string): Promise<string | null> {
+  const user = await privy.users()._get(did);
+  const addresses: string[] = [];
+  for (const account of user.linked_accounts) {
+    if (account.type === 'wallet' && account.chain_type === 'solana' && ['privy', 'privy-v2'].includes(account.wallet_client)) {
+      addresses.push(account.address);
+    }
   }
-  return false;
+  if (addresses.length === 0) return null;
+  return (preferred && addresses.find((address) => address === preferred)) || addresses[0];
 }
 
 export async function POST(req: Request) {
   try {
-    const [did, { address }] = await Promise.all([requireUser(req), req.json()]);
-    if (typeof address !== 'string' || !address) return Response.json({ error: 'Invalid wallet address.' }, { status: 400 });
+    const [did, body] = await Promise.all([requireUser(req), req.json().catch(() => null)]);
+    const preferred = body && typeof body === 'object' && typeof (body as { address?: unknown }).address === 'string' && (body as { address: string }).address
+      ? (body as { address: string }).address
+      : undefined;
     const key = `wallet:${did}`;
     const existing = await redis.get<string>(key);
-    if (existing) return existing === address ? Response.json({ address }) : Response.json({ error: 'Wallet already created.' }, { status: 409 });
+    if (existing) return Response.json({ address: existing });
     // The wallet must be an embedded Solana wallet owned by this Privy user; client input alone is not proof.
-    if (!(await ownsWallet(did, address))) return Response.json({ error: 'Wallet does not belong to this account.' }, { status: 403 });
+    const address = await findOwnedWallet(did, preferred);
+    if (!address) return Response.json({ error: 'Your wallet is still being set up. Please try again in a moment.', retry: true }, { status: 503 });
     await redis.set(key, address, { nx: true });
     const stored = await redis.get<string>(key);
-    return stored === address ? Response.json({ address }) : Response.json({ error: 'Wallet already created.' }, { status: 409 });
+    return Response.json({ address: stored ?? address });
   } catch (error) { return apiError(error); }
 }

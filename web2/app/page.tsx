@@ -301,21 +301,52 @@ export default function Home() {
     login({ loginMethods: [method] });
   }
 
+  async function registerWallet(token: string, address?: string) {
+    // A freshly created embedded wallet can take a few seconds to show up on the Privy user record;
+    // keep retrying while the server reports that it is still syncing.
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await api('/api/wallet', token, { method: 'POST', body: JSON.stringify(address ? { address } : {}) });
+      } catch (error) {
+        const status = (error as Error & { status?: number }).status;
+        if (status !== 503 || attempt >= 15) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 900));
+      }
+    }
+  }
+
   async function claim(e: React.FormEvent) {
     e.preventDefault();
     setClaiming(true); setStatus({ kind: 'info', text: 'Creating your wallet…' });
     try {
       const token = (await getAccessToken())!;
-      try { await api('/api/username', token, { method: 'POST', body: JSON.stringify({ username: name.toLowerCase() }) }); }
-      catch (error) { if (!(error instanceof Error && error.message === 'Username is immutable.')) throw error; }
-      const embedded = wallets.find((w) => w.walletClientType === 'privy');
-      const address = embedded?.address ?? (await createWallet()).wallet.address;
-      await api('/api/wallet', token, { method: 'POST', body: JSON.stringify({ address }) });
-      const me = await api('/api/me', token);
-      setUsername(me.username);
-      setWallet(me.wallet ?? address);
-      setAccessToken(token);
-      setStatus({ kind: 'ok', text: 'Username claimed and wallet created.' });
+      let claimed = username;
+      if (!claimed) {
+        claimed = name.toLowerCase();
+        try { await api('/api/username', token, { method: 'POST', body: JSON.stringify({ username: claimed }) }); }
+        catch (error) { if (!(error instanceof Error && error.message === 'Username is immutable.')) throw error; }
+      }
+      try {
+        const embedded = wallets.find((w) => w.walletClientType === 'privy' || w.walletClientType === 'privy-v2');
+        let address = embedded?.address;
+        if (!address) {
+          try { address = (await createWallet()).wallet.address; }
+          catch (error) {
+            // A previous attempt may have created the wallet before the hook caught up; the server resolves it from the Privy user record.
+            if (!(error instanceof Error && /already has an embedded wallet/i.test(error.message))) throw error;
+          }
+        }
+        await registerWallet(token, address);
+        const me = await api('/api/me', token);
+        setUsername(me.username);
+        setWallet(me.wallet ?? address ?? null);
+        setAccessToken(token);
+        setStatus(null);
+      } catch (error) {
+        // The username is already claimed; show its wallet-retry state only if setup actually fails.
+        setUsername(claimed);
+        throw error;
+      }
     } catch (error) {
       setStatus({ kind: 'error', text: error instanceof Error ? error.message : 'Could not claim username.' });
     } finally { setClaiming(false); }
