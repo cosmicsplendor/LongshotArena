@@ -40,7 +40,7 @@ interface Props {
   onClose: () => void;
 }
 
-const BATCH_SIZE = 5;
+const BATCH_SIZE = 8;
 const REFILL_THRESHOLD = 2;
 const CLOSE_DELAY_MS = 400;
 const NOTICE_MS = 1600;
