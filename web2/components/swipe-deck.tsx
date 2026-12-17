@@ -142,7 +142,10 @@ function SwipeCardSkeleton() {
             <span className="loading-block swipe-skeleton-symbol" />
           </div>
         </div>
-        <span className="loading-block swipe-skeleton-sparkline" />
+        <div className="swipe-sparkline-wrap">
+          <span className="loading-block swipe-skeleton-sparkline" />
+          <span className="loading-block swipe-skeleton-credit" />
+        </div>
         <div className="swipe-changes">
           {Array.from({ length: 3 }, (_, i) => (
             <div className="swipe-change" key={i}>
@@ -484,7 +487,20 @@ export function SwipeDeck({ picks, slotCount, onPick, onClose }: Props) {
                 </div>
               </div>
 
-              <SparklineSvg data={card.sparkline} className="swipe-sparkline" ariaLabel={`${card.name} 7-day price trend`} />
+              <div className="swipe-sparkline-wrap">
+                <SparklineSvg data={card.sparkline} className="swipe-sparkline" ariaLabel={`${card.name} 7-day price trend`} />
+                <a
+                  href="https://www.coingecko.com/en/api"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="swipe-sparkline-credit"
+                  draggable={false}
+                  tabIndex={isTop ? undefined : -1}
+                  onPointerDown={(event) => event.stopPropagation()}
+                >
+                  Powered by CoinGecko
+                </a>
+              </div>
 
               <div className="swipe-changes">
                 <div className="swipe-change">

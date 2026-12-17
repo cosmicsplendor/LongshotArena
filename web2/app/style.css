@@ -3396,6 +3396,31 @@ html[data-theme="dark"] .swipe-hint-pick {
 
 /* ---------- Sparkline ---------- */
 
+.swipe-sparkline-wrap {
+  display: grid;
+  gap: 2px;
+}
+
+.swipe-sparkline-credit {
+  justify-self: end;
+  font-size: 9px;
+  line-height: 1.2;
+  color: var(--muted);
+  text-decoration: none;
+  opacity: 0.85;
+}
+
+.swipe-sparkline-credit:hover {
+  color: var(--text-2);
+  text-decoration: underline;
+}
+
+.swipe-skeleton-credit {
+  justify-self: end;
+  width: 88px;
+  height: calc(9px * 1.2);
+}
+
 .sparkline {
   display: block;
   width: 100%;

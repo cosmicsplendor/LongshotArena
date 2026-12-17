@@ -285,7 +285,7 @@ export function PortfolioView({ lockedAt, lineups, coins, ranksOnly = false, liv
             )}
           </div>
           {/* · Earliest entry wins ties  */}
-         
+
         </div>
         <div className="portfolio-tools">
           <div className="portfolio-toolbar">
@@ -331,7 +331,9 @@ export function PortfolioView({ lockedAt, lineups, coins, ranksOnly = false, liv
           <span suppressHydrationWarning style={{ fontVariantNumeric: 'tabular-nums' }}>
             Entered <strong>{timeAgo(lockedAt)}</strong>
           </span>
-          <span>Data provided by <strong>CoinGecko</strong></span>
+          <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener noreferrer">
+            Powered by <strong>CoinGecko</strong>
+          </a>
         </div>
       </div>
       <div className="portfolio-view-panel">
