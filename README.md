@@ -2,7 +2,7 @@
 
 | Link | Description |
 | --- | --- |
-| [Latest build](https://longshot-arena-nrrl.vercel.app/) | The current, continuously updated project build |
+| 🟢 **[Recommended: Latest build](https://longshot-arena-nrrl.vercel.app/)** | The current, continuously updated project build |
 | ⚠️ [Hackathon submission](https://longshot-arena-4owzqovy9-xtropias-projects.vercel.app/) | The frozen build at hackathon submission time |
 
 > ⚠️ **Caution:** Do not use the frozen/hackathon submission build. Use the latest build instead because the frozen build has a signup bug.
